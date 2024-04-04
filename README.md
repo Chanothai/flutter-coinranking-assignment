@@ -29,7 +29,7 @@
 ## Example of added item only the same type
 ![](add_same_type.gif)
 
-## Example of Wehn scrolling to highlighted one when showing modal
+## Example of When scrolling to highlighted one when showing modal
 ![](scroll_to_highlighted.gif)
 
 ## Example of what to do when pop
