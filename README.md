@@ -6,7 +6,7 @@
         - Widget should display fibonacci result (Eg. 0 1 1 2 3 5 ... for each widget)
         - Widget should display types that relates to fibonacci result. For example you can use icon to display such as  square, cross, circle. For each **type**__.
     3.Widget should able to tap
-        - When tapped should display the **BottomSheet**__ that contains list of items inside but **only the same type**__
+        - When tapped should display the _BottomSheet_ that contains list of items inside but **only the same type**__
         - In **BottomSheet**__ should display the same widget also able to tap
             - When tap item in bottom sheet the item that we just tapped should be remove and put into the main list and pop to the page
             - After pop to the page main page should hilight the item that we just put back
