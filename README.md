@@ -1,23 +1,24 @@
-# Assignment for state management
+# Assignment for State Management
 
-## 1. Widget scrolleble contain 
-    1.List of fibonacci at least 40th fibonacci
-    2.Widget that display data
-        - Widget should display fibonacci result (Eg. 0 1 1 2 3 5 ... for each widget)
-        - Widget should display types that relates to fibonacci result. For example you can use icon to display such as  square, cross, circle. For each **type**__.
-    3.Widget should able to tap
-        - When tapped should display the _BottomSheet_ that contains list of items inside but **only the same type**__
-        - In **BottomSheet**__ should display the same widget also able to tap
-            - When tap item in bottom sheet the item that we just tapped should be remove and put into the main list and pop to the page
-            - After pop to the page main page should hilight the item that we just put back
+## 1. Scrollable Widget
+   - Create a widget that allows vertical scrolling.
+   - Inside this widget, include:
+     1. A list of Fibonacci numbers, ensuring it contains at least the first 40 Fibonacci numbers.
 
-     
+## 2. Display Widget
+   - Each Fibonacci number in the list should be displayed alongside:
+     - The number itself (e.g., 0, 1, 1, 2, 3, 5, ...).
+     - A symbol or icon representing the type associated with that Fibonacci number (e.g., square, cross, circle).
 
-
-
-
-
-
+## 3. Tap Functionality
+   - Implement tap functionality for the numbers displayed in the widget:
+     - Upon tapping a number:
+       - Display a BottomSheet containing a list of items, filtered to show only items with the same type as the tapped Fibonacci number.
+       - Each item in the BottomSheet should be tappable.
+       - When tapping an item:
+         - Remove the item from the BottomSheet and add it back to the main list.
+         - Close the BottomSheet.
+         - Highlight the item that was just added back in the main list.
 
 
 # Assignment
