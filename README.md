@@ -1,7 +1,7 @@
 # Assignment for State Management
 
 ## 1. Scrollable Widget
-   - Create a widget that allows vertical scrolling.
+   - Create a widget that allows scrolling any direction (as you want).
    - Inside this widget, include:
      1. A list of Fibonacci numbers, ensuring it contains at least the first 40 Fibonacci numbers.
 
@@ -21,16 +21,18 @@
          - Highlight the item that was just added back in the main list.
          - Scroll to the Highlight item.
 
-# Example of Diaplay list fibonacci
+# These are example (it might takes some time to load)
+
+## Example of Diaplay list fibonacci
 ![](display_list_of_fib.gif)
 
-# Example of add list by type
+## Example of add list by type
 ![](add_same_type.gif)
 
-# Example of scroll to highlight when show modal
+## Example of scroll to highlight when show modal
 ![](scroll_to_highlighted.gif)
 
-# Example of what to do when pop
+## Example of what to do when pop
 ![](pop_bottom_sheet.gif)
 
 
