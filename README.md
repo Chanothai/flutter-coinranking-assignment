@@ -21,3 +21,5 @@
          - Highlight the item that was just added back in the main list.
          - Scroll to the Highlight item.
 
+![](name-of-giphy.gif)
+
