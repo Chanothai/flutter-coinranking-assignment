@@ -21,15 +21,15 @@
          - Highlight the item that was just added back in the main list.
          - Scroll to the Highlight item.
 
-# These are example (it might takes some time to load)
+# These are examples (it might takes some times to load GIF)
 
 ## Example of Diaplay list fibonacci
 ![](display_list_of_fib.gif)
 
-## Example of add list by type
+## Example of added item only the same type
 ![](add_same_type.gif)
 
-## Example of scroll to highlight when show modal
+## Example of Wehn scrolling to highlighted one when showing modal
 ![](scroll_to_highlighted.gif)
 
 ## Example of what to do when pop
