@@ -21,5 +21,16 @@
          - Highlight the item that was just added back in the main list.
          - Scroll to the Highlight item.
 
-![](name-of-giphy.gif)
+# Example of Diaplay list fibonacci
+![](display_list_of_fib.gif)
+
+# Example of add list by type
+![](add_same_type.gif)
+
+# Example of scroll to highlight when show modal
+![](scroll_to_highlighted.gif)
+
+# Example of what to do when pop
+![](pop_bottom_sheet.gif)
+
 
