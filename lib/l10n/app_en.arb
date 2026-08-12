@@ -6,16 +6,6 @@
     "description": "Application title shown in the task switcher and the coin list app bar."
   },
 
-  "coinListTitle": "Coins",
-  "@coinListTitle": {
-    "description": "Header of the main screen listing the top cryptocurrencies."
-  },
-
-  "placeholderMessage": "Coin list coming next",
-  "@placeholderMessage": {
-    "description": "Temporary body text on the scaffold before the coin list feature lands (slice 3)."
-  },
-
   "errorGenericTitle": "Something went wrong",
   "@errorGenericTitle": {
     "description": "Title of the full-screen error state shown when a request fails."
