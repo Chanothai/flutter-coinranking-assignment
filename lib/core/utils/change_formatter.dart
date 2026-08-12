@@ -50,8 +50,16 @@ FormattedChange formatChange(double? value) {
       direction: ChangeDirection.none,
     );
   }
+  // Coinranking sends an unmoved coin as the string "-0.00", which parses to
+  // IEEE negative zero. `-0.0 < 0` is false, so the badge points up (correct
+  // per D6) while `intl` still honours the sign bit and prints "-0.00%" — a
+  // green up arrow next to a minus sign. Collapsing the two zeros first keeps
+  // the arrow and the label telling the same story. Seen on USDC in the live
+  // list, not hypothetical.
+  final normalized = value == 0 ? 0.0 : value;
+
   return FormattedChange(
-    label: '${_signedTwoDecimals.format(value)}%',
-    direction: value < 0 ? ChangeDirection.down : ChangeDirection.up,
+    label: '${_signedTwoDecimals.format(normalized)}%',
+    direction: normalized < 0 ? ChangeDirection.down : ChangeDirection.up,
   );
 }

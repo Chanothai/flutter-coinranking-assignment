@@ -26,6 +26,17 @@ void main() {
       );
     });
 
+    test('reads negative zero as flat, so the arrow and the sign agree', () {
+      // Coinranking sends an unmoved coin as the string "-0.00"; parsed, that
+      // is IEEE -0.0, which is not less than zero. Without normalisation the
+      // badge pointed up in green while reading "-0.00%" — observed on USDC in
+      // the live list.
+      expect(
+        formatChange(double.parse('-0.00')),
+        const FormattedChange(label: '+0.00%', direction: ChangeDirection.up),
+      );
+    });
+
     test('always shows exactly two decimals, padding and rounding', () {
       expect(formatChange(11.1).label, '+11.10%');
       expect(formatChange(-2.016).label, '-2.02%');

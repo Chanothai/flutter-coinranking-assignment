@@ -90,20 +90,44 @@ class _CoinListViewState extends State<_CoinListView> {
     super.dispose();
   }
 
+  /// The user scrolled: ask for more once the end of the extent is close.
+  ///
+  /// Fires on nearly every scroll frame on purpose — `droppable()` and the
+  /// Bloc's own guards decide whether it means anything (gotcha #8), which
+  /// keeps the duplicate-fetch logic in one testable place.
   void _onScroll() {
     if (!_controller.hasClients) return;
     final position = _controller.position;
     if (position.maxScrollExtent - position.pixels > _nextPageThreshold) return;
 
-    // Fires on nearly every scroll frame on purpose: `droppable()` and the
-    // Bloc's own guards decide whether it means anything (gotcha #8), which
-    // keeps the duplicate-fetch logic in one testable place.
-    context.read<CoinListBloc>().add(const CoinListNextPageRequested());
+    _requestNextPage();
   }
+
+  /// The list is not scrollable at all: ask for more anyway.
+  ///
+  /// Ten rows do not fill a tablet or a landscape phone, and a list that cannot
+  /// be dragged can never reach [_onScroll] — infinite scroll would simply stop
+  /// at page one on exactly the screens the responsiveness criterion cares
+  /// about (gotcha #9). Bounded: the Bloc ignores the event once the viewport
+  /// is full or the end of the data is reached, and ignoring it emits no new
+  /// state, so there is no rebuild to trigger another round.
+  void _fillViewport() {
+    if (!mounted || !_controller.hasClients) return;
+    if (_controller.position.maxScrollExtent > 0) return;
+
+    _requestNextPage();
+  }
+
+  void _requestNextPage() =>
+      context.read<CoinListBloc>().add(const CoinListNextPageRequested());
 
   @override
   Widget build(BuildContext context) {
     final coins = widget.state.coins;
+
+    // After layout, because whether the content fits is not knowable until the
+    // rows have been measured.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillViewport());
 
     return ListView.separated(
       controller: _controller,

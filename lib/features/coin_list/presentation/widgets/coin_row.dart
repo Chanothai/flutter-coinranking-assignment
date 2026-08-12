@@ -40,10 +40,12 @@ class CoinRow extends StatelessWidget {
           children: [
             CoinIcon(iconUrl: coin.iconUrl),
             const SizedBox(width: _gap),
-            // Flex ratios rather than fixed widths: the row has to survive a
-            // 1.3 text scale and a landscape tablet without overflowing.
+            // The only flexible child, deliberately: the price and the change
+            // pill are laid out at their natural width first and the symbol
+            // column absorbs whatever is left. Giving the price a flex share
+            // instead truncates real prices ("$63…") on a normal phone, and a
+            // fixed width for either would break at a 1.3 text scale.
             Expanded(
-              flex: 5,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -68,27 +70,16 @@ class CoinRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: _gap),
-            Expanded(
-              flex: 4,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: Text(
-                      formatPrice(coin.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ChangeBadge(change: coin.change),
-                ],
+            Text(
+              formatPrice(coin.price),
+              maxLines: 1,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
+            const SizedBox(width: 8),
+            ChangeBadge(change: coin.change),
           ],
         ),
       ),
