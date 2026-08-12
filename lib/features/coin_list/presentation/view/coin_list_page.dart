@@ -2,25 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/core/utils/failure_message.dart';
+import 'package:mobile_assignment/core/widgets/empty_view.dart';
 import 'package:mobile_assignment/core/widgets/error_retry_view.dart';
 import 'package:mobile_assignment/core/widgets/loading_indicator.dart';
 import 'package:mobile_assignment/core/widgets/max_content_width.dart';
 import 'package:mobile_assignment/features/coin_detail/presentation/view/coin_detail_sheet.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_bloc.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/widgets/coin_row.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/widgets/coin_search_field.dart';
 import 'package:mobile_assignment/l10n/app_localizations.dart';
 
-/// The app's home screen: the paginated coin ranking (tasks 1 and 3).
+/// The app's home screen: the paginated coin ranking, and the results of a
+/// search over it (tasks 1, 3 and 5).
 ///
-/// The design has no app bar — the list starts under the status bar and slice 5
-/// adds the fixed search field above it.
+/// The design has no app bar. The search field is a sibling of the list rather
+/// than a header inside it, which is what makes it *fixed*: only the list
+/// below it scrolls (task 5).
 class CoinListPage extends StatelessWidget {
   const CoinListPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: SafeArea(child: MaxContentWidth(child: _CoinListBody())),
+      body: SafeArea(
+        child: MaxContentWidth(
+          child: Column(
+            children: [
+              CoinSearchField(),
+              Expanded(child: _CoinListBody()),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -48,6 +61,13 @@ class _CoinListBody extends StatelessWidget {
               ),
             );
           case CoinListStatus.success:
+            // A search that matched nothing is a success with no coins, and it
+            // gets its own state — never the error view (task 5, D3).
+            if (state.hasNoSearchResults) {
+              return EmptyView(
+                message: AppLocalizations.of(context).emptySearchResults,
+              );
+            }
             return _CoinListView(state: state);
         }
       },
@@ -84,11 +104,37 @@ class _CoinListViewState extends State<_CoinListView> {
   }
 
   @override
+  void didUpdateWidget(covariant _CoinListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // A different list is on screen now — results instead of the ranking, or
+    // the ranking restored after a search — so the old offset points at
+    // nothing meaningful. Entering search passes through a full-screen loader,
+    // which disposes this widget anyway; clearing does not, because the
+    // ranking is restored without a request (D3), so this is the case that
+    // needs handling.
+    if (oldWidget.state.mode != widget.state.mode ||
+        oldWidget.state.query != widget.state.query) {
+      _jumpToTop();
+    }
+  }
+
+  @override
   void dispose() {
     _controller
       ..removeListener(_onScroll)
       ..dispose();
     super.dispose();
+  }
+
+  /// After the frame, because the new list has not been laid out yet and
+  /// jumping beyond its extent would be rejected.
+  void _jumpToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      if (_controller.offset == 0) return;
+      _controller.jumpTo(0);
+    });
   }
 
   /// The user scrolled: ask for more once the end of the extent is close.
@@ -150,6 +196,13 @@ class _CoinListViewState extends State<_CoinListView> {
 
     return RefreshIndicator(
       onRefresh: _onRefresh,
+      // Task 5: while searching, pull-to-refresh is *disabled*, not merely
+      // ignored. Refusing the scroll notification means the indicator never
+      // engages, so the user never sees a spinner promising a reload that will
+      // not happen — and it can never fight the results for the list.
+      notificationPredicate: (notification) =>
+          widget.state.mode == CoinListMode.browse &&
+          defaultScrollNotificationPredicate(notification),
       child: ListView.separated(
         controller: _controller,
         // Without it a list shorter than the viewport cannot be dragged, so it
