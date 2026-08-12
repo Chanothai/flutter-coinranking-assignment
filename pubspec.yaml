@@ -1,0 +1,35 @@
+name: mobile_assignment
+description: Coinranking coin list, detail and search app (7Solutions assignment).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  bloc_concurrency: ^0.3.0 # droppable/restartable event transformers
+  cached_network_image: ^3.4.1 # PNG coin icons with caching
+  cupertino_icons: ^1.0.8
+  dio: ^5.11.0 # HTTP client + interceptors
+  equatable: ^2.1.0 # value equality for entities and Bloc states
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.1 # state management
+  flutter_localizations:
+    sdk: flutter
+  flutter_svg: ^2.3.0 # SVG coin icons (see DECISIONS.md D5)
+  intl: ^0.20.2 # number formatting + l10n (pinned by flutter_localizations)
+  share_plus: ^13.3.0 # Invite Friends share sheet
+  stream_transform: ^2.1.1 # 1s search debounce transformer
+  url_launcher: ^6.3.2 # "Read more" website link
+
+dev_dependencies:
+  bloc_test: ^10.0.0
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.5
+  very_good_analysis: ^10.3.0
+
+flutter:
+  uses-material-design: true
+  generate: true # runs gen-l10n from l10n.yaml on build

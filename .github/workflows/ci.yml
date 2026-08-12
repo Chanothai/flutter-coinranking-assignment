@@ -1,0 +1,27 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Verify formatting
+        # Tracked files only: generated l10n sources are not in git and must not
+        # be able to fail the format gate.
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')
+      - name: Analyze (zero tolerance)
+        run: flutter analyze
+      - name: Tests + coverage
+        run: flutter test --coverage
+      - name: Secret scan (belt & suspenders)
+        run: |
+          ! grep -rInE "(x-access-token|api[_-]?key)['\" ]*[:=]['\" ]*[A-Za-z0-9_-]{16,}" lib/ test/
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage, path: coverage/lcov.info }
