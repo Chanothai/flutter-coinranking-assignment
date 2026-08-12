@@ -41,6 +41,8 @@ Never drop l10n. Never drop tests for shipped code.
 
 ## Architecture
 
+Diagrams (layers, data flow, Bloc boundaries, composition pipeline): [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```
 lib/
 ├── app/            app.dart · bloc_observer.dart
