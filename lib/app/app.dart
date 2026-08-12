@@ -1,36 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_assignment/app/theme.dart';
+import 'package:mobile_assignment/core/network/dio_client.dart';
+import 'package:mobile_assignment/features/coin_list/data/data_sources/coin_remote_data_source.dart';
+import 'package:mobile_assignment/features/coin_list/data/repositories/coin_repository_impl.dart';
+import 'package:mobile_assignment/features/coin_list/domain/repositories/coin_repository.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_bloc.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/view/coin_list_page.dart';
 import 'package:mobile_assignment/l10n/app_localizations.dart';
 
 /// Root widget and composition root of the application.
 ///
-/// Repository and Bloc providers are added here as feature slices land; no
-/// service locator is used.
+/// The whole dependency graph is built here, by hand, and handed down through
+/// `RepositoryProvider`/`BlocProvider`: no service locator, so every dependency
+/// a widget or Bloc has is visible in its constructor.
 class App extends StatelessWidget {
   const App({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      theme: buildAppTheme(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const _PlaceholderPage(),
-    );
-  }
-}
-
-/// Temporary home screen, replaced by the coin list in slice 3.
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.coinListTitle)),
-      body: Center(child: Text(l10n.placeholderMessage)),
+    return RepositoryProvider<CoinRepository>(
+      create: (_) => CoinRepositoryImpl(
+        remoteDataSource: CoinRemoteDataSourceImpl(dio: buildDioClient()),
+      ),
+      child: MaterialApp(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        theme: buildAppTheme(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BlocProvider(
+          create: (context) =>
+              CoinListBloc(repository: context.read<CoinRepository>())
+                ..add(const CoinListStarted()),
+          child: const CoinListPage(),
+        ),
+      ),
     );
   }
 }

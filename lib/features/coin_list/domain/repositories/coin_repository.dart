@@ -2,6 +2,13 @@ import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/features/coin_detail/domain/entities/coin_detail.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
 
+/// Coins per request, fixed at ten by task 1 of the assignment.
+///
+/// It is the default of [CoinRepository.getCoins] rather than a constant the
+/// Bloc passes in, so the caller's "a short page means the end of the data"
+/// rule (D1) and the request it is derived from can never drift apart.
+const int kCoinPageSize = 10;
+
 /// The only contract the presentation layer knows about.
 ///
 /// Implementations throw a [Failure] subtype instead of returning a wrapper
@@ -13,7 +20,7 @@ abstract class CoinRepository {
   /// exactly like the browse listing (task 5). Throws a [Failure].
   Future<List<Coin>> getCoins({
     required int offset,
-    int limit = 10,
+    int limit = kCoinPageSize,
     String? search,
   });
 

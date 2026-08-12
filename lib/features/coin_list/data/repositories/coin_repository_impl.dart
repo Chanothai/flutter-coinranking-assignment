@@ -14,7 +14,7 @@ class CoinRepositoryImpl implements CoinRepository {
   @override
   Future<List<Coin>> getCoins({
     required int offset,
-    int limit = 10,
+    int limit = kCoinPageSize,
     String? search,
   }) async {
     try {
