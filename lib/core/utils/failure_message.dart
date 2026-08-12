@@ -18,6 +18,6 @@ String failureMessage(AppLocalizations l10n, Failure failure) {
     ServerFailure() => l10n.errorServer,
     ClientFailure() => l10n.errorApiKey,
     ParsingFailure() => l10n.errorUnexpectedResponse,
-    UnknownFailure() => l10n.errorGenericTitle,
+    UnknownFailure() => l10n.errorGeneric,
   };
 }

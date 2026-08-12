@@ -3,91 +3,124 @@
 
   "appTitle": "Coinranking",
   "@appTitle": {
-    "description": "Application title shown in the task switcher and the coin list app bar."
+    "description": "Name of the application, shown by the operating system in the task switcher and in app info. The design has no app bar, so this string never appears inside a screen."
   },
 
-  "errorGenericTitle": "Something went wrong",
-  "@errorGenericTitle": {
-    "description": "Title of the full-screen error state shown when a request fails."
-  },
-
-  "errorRateLimited": "Too many requests. Please wait a moment and try again.",
-  "@errorRateLimited": {
-    "description": "Error message shown when the Coinranking API answers with HTTP 429 (rate limit)."
+  "errorGeneric": "Something went wrong",
+  "@errorGeneric": {
+    "description": "Shown above the Try again button when a request failed for a reason the app cannot explain more precisely. This is the default wording of the full-screen error state."
   },
 
   "errorNoConnection": "No internet connection. Check your network and try again.",
   "@errorNoConnection": {
-    "description": "Error message shown when the request timed out or the device could not reach the API."
+    "description": "Shown above the Try again button when the request timed out or the device could not reach the Coinranking API at all."
+  },
+
+  "errorRateLimited": "Too many requests. Please wait a moment and try again.",
+  "@errorRateLimited": {
+    "description": "Shown above the Try again button when the Coinranking API answers HTTP 429 because the free tier's request quota is exhausted."
   },
 
   "errorServer": "Coinranking is not responding right now. Please try again.",
   "@errorServer": {
-    "description": "Error message shown when the API returns a 5xx status or an unsuccessful envelope."
+    "description": "Shown above the Try again button when the Coinranking API answers with a 5xx status or an unsuccessful response envelope."
   },
 
   "errorApiKey": "API key missing or invalid. Run the app with --dart-define=COINRANKING_API_KEY=your_key.",
   "@errorApiKey": {
-    "description": "Error message shown when the Coinranking key is absent or rejected (HTTP 401/403), telling a reviewer exactly how to supply their own key."
+    "description": "Shown above the Try again button when no Coinranking key was compiled into the app or the API rejected it (HTTP 401/403). It names the flag on purpose, so a reviewer who forgot it can fix it without reading the README."
   },
 
   "errorUnexpectedResponse": "Received an unexpected response from Coinranking.",
   "@errorUnexpectedResponse": {
-    "description": "Error message shown when the API payload cannot be parsed into coins."
+    "description": "Shown above the Try again button when the API answered successfully but the payload could not be parsed into coins."
   },
 
   "retry": "Try again",
   "@retry": {
-    "description": "Label of the button that re-runs the request that failed."
+    "description": "Label of the button under every error message. Tapping it re-runs the exact request that failed — the first page, the next page, or the coin detail."
   },
 
-  "emptySearchResults": "No coins found",
-  "@emptySearchResults": {
-    "description": "Empty state shown when a search query matches no coin."
+  "marketCapMillion": "{amount} million",
+  "@marketCapMillion": {
+    "description": "A coin's market capitalisation of at least one million but less than one billion. Appears in grey under the coin's symbol in the list, and after the Market Cap label on the detail sheet. The amount arrives already formatted as a currency value, so only the word around it is translated.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "$12.35"
+      }
+    }
+  },
+
+  "marketCapBillion": "{amount} billion",
+  "@marketCapBillion": {
+    "description": "A coin's market capitalisation of at least one billion but less than one trillion, in the same two places as marketCapMillion. The amount arrives already formatted as a currency value.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "$227.78"
+      }
+    }
+  },
+
+  "marketCapTrillion": "{amount} trillion",
+  "@marketCapTrillion": {
+    "description": "A coin's market capitalisation of at least one trillion, in the same two places as marketCapMillion. Only the largest few coins reach it. The amount arrives already formatted as a currency value.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "$2.46"
+      }
+    }
   },
 
   "searchHint": "Search",
   "@searchHint": {
-    "description": "Placeholder inside the search field above the coin list, which searches coins by name or symbol."
+    "description": "Placeholder inside the empty search field pinned above the coin list. The field searches coins by name or symbol."
   },
 
   "searchClearTooltip": "Clear search",
   "@searchClearTooltip": {
-    "description": "Accessibility label and tooltip of the button that empties the search field and returns to the coin ranking."
+    "description": "Tooltip and screen-reader label of the X button that appears inside the search field once it has text. Tapping it empties the field and brings the coin ranking back."
   },
 
-  "errorCouldNotOpenLink": "Could not open the website.",
-  "@errorCouldNotOpenLink": {
-    "description": "Message shown when the device has no application able to open the coin's website."
-  },
-
-  "detailPriceLabel": "Price:",
-  "@detailPriceLabel": {
-    "description": "Label on the coin detail sheet, followed by the formatted price of the coin."
-  },
-
-  "detailMarketCapLabel": "Market Cap:",
-  "@detailMarketCapLabel": {
-    "description": "Label on the coin detail sheet, followed by the formatted market capitalisation of the coin."
-  },
-
-  "noDescription": "No description",
-  "@noDescription": {
-    "description": "Fallback text on the coin detail sheet when the coin has no description."
-  },
-
-  "readMore": "Read more",
-  "@readMore": {
-    "description": "Link on the coin detail sheet that opens the coin's website in a browser."
+  "emptySearchResults": "No coins found",
+  "@emptySearchResults": {
+    "description": "Shown in place of the list when a search finished successfully but matched no coin. It offers no retry, because the same query would return the same nothing."
   },
 
   "inviteTitle": "Invite Friends",
   "@inviteTitle": {
-    "description": "Title of the invite row injected into the coin list at rows 5, 10, 20, 40, 80 and 160; tapping the row opens the system share sheet."
+    "description": "Title of the promotional row injected into the list at rows 5, 10, 20, 40, 80 and 160. Tapping the row opens the system share sheet with the 7Solutions jobs page."
   },
 
   "inviteSubtitle": "Get bonus coins for each friend!",
   "@inviteSubtitle": {
-    "description": "Subtitle of the invite row explaining the reward for sharing the app, as shown in design 07-1.png."
+    "description": "Second line of the invite row, under inviteTitle, explaining the reward for sharing."
+  },
+
+  "detailPriceLabel": "Price:",
+  "@detailPriceLabel": {
+    "description": "Bold label on the coin detail sheet. The coin's formatted price is rendered immediately after it, on the same line, in regular weight; keep the punctuation that separates the two."
+  },
+
+  "detailMarketCapLabel": "Market Cap:",
+  "@detailMarketCapLabel": {
+    "description": "Bold label on the coin detail sheet, directly under detailPriceLabel. The coin's formatted market capitalisation is rendered immediately after it, on the same line, in regular weight; keep the punctuation that separates the two."
+  },
+
+  "noDescription": "No description",
+  "@noDescription": {
+    "description": "Rendered in place of the description paragraph on the coin detail sheet when the API sent no description for that coin, or sent an empty one."
+  },
+
+  "readMore": "Read more",
+  "@readMore": {
+    "description": "Underlined link at the bottom of the coin detail sheet, shown only when the coin has a usable website. Tapping it opens that website in the device's browser."
+  },
+
+  "errorCouldNotOpenLink": "Could not open the website.",
+  "@errorCouldNotOpenLink": {
+    "description": "Snack bar shown over the coin detail sheet when Read more was tapped but the device has no application able to open the coin's website."
   }
 }

@@ -48,10 +48,9 @@ void main() {
 
     test('falls back to the generic wording of the design for the '
         'unattributable case', () {
-      expect(
-        failureMessage(l10n, const UnknownFailure()),
-        l10n.errorGenericTitle,
-      );
+      expect(failureMessage(l10n, const UnknownFailure()), l10n.errorGeneric);
+      // The design's exact wording (`03-3.png`), not developer-ese.
+      expect(l10n.errorGeneric, 'Something went wrong');
     });
 
     test('resolves every failure in the taxonomy to a non-empty message', () {

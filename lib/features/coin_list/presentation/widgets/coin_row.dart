@@ -4,6 +4,7 @@ import 'package:mobile_assignment/core/utils/price_formatter.dart';
 import 'package:mobile_assignment/core/widgets/coin_icon.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/widgets/change_badge.dart';
+import 'package:mobile_assignment/l10n/app_localizations.dart';
 
 /// One coin in the main list, laid out as design `01-1.png`: icon, symbol in
 /// bold over a grey market cap, then the price right-aligned against the change
@@ -33,6 +34,7 @@ class CoinRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -64,7 +66,7 @@ class CoinRow extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    formatMarketCap(coin.marketCap),
+                    formatMarketCap(l10n, coin.marketCap),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(

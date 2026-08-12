@@ -158,7 +158,7 @@ class _CoinDetailContent extends StatelessWidget {
                     ),
                     _LabelledValue(
                       label: l10n.detailMarketCapLabel,
-                      value: formatMarketCap(coin.marketCap),
+                      value: formatMarketCap(l10n, coin.marketCap),
                     ),
                   ],
                 ),
