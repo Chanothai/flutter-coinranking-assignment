@@ -8,8 +8,11 @@ import 'package:mobile_assignment/core/widgets/loading_indicator.dart';
 import 'package:mobile_assignment/core/widgets/max_content_width.dart';
 import 'package:mobile_assignment/features/coin_detail/presentation/view/coin_detail_sheet.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_bloc.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/composition/compose_list_items.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/widgets/coin_row.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/widgets/coin_search_field.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/widgets/invite_row.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/widgets/top_three_section.dart';
 import 'package:mobile_assignment/l10n/app_localizations.dart';
 
 /// The app's home screen: the paginated coin ranking, and the results of a
@@ -188,12 +191,32 @@ class _CoinListViewState extends State<_CoinListView> {
 
   @override
   Widget build(BuildContext context) {
-    final coins = widget.state.coins;
+    // The list's shape is decided by a pure function, never assembled here
+    // (D2): this widget only asks what the rows are and pattern-matches over
+    // the answer. The Top-3 section is deliberately *not* part of it — it is a
+    // header above the list, so it cannot shift an invite position.
+    final items = composeListItems(widget.state.coins);
 
     // After layout, because whether the content fits is not knowable until the
     // rows have been measured.
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillViewport());
 
+    return Column(
+      children: [
+        // Task 6: hidden while searching, because the Bloc empties `topCoins`
+        // the moment search mode begins and refills it when the ranking comes
+        // back (D3).
+        TopThreeSection(
+          coins: widget.state.topCoins,
+          onCoinTap: (coin) =>
+              showCoinDetailSheet(context: context, uuid: coin.uuid),
+        ),
+        Expanded(child: _buildList(items)),
+      ],
+    );
+  }
+
+  Widget _buildList(List<ListItem> items) {
     return RefreshIndicator(
       onRefresh: _onRefresh,
       // Task 5: while searching, pull-to-refresh is *disabled*, not merely
@@ -209,23 +232,28 @@ class _CoinListViewState extends State<_CoinListView> {
         // could never be refreshed either.
         physics: const AlwaysScrollableScrollPhysics(),
         // One extra slot for the trailer: the bottom loader, a next-page error,
-        // or nothing. Kept out of the item list so slice 6's invite positions
-        // cannot be shifted by a spinner.
-        itemCount: coins.length + 1,
+        // or nothing. Kept out of the composed items so a spinner appearing at
+        // the bottom cannot shift an invite row (D2).
+        itemCount: items.length + 1,
         separatorBuilder: (context, index) => const Divider(
           height: 1,
           thickness: 1,
           indent: CoinRow.dividerIndent,
         ),
         itemBuilder: (context, index) {
-          if (index == coins.length) return _Trailer(state: widget.state);
+          if (index == items.length) return _Trailer(state: widget.state);
 
-          final coin = coins[index];
-          return CoinRow(
-            coin: coin,
-            // Task 2: any row opens the detail sheet (D8).
-            onTap: () => showCoinDetailSheet(context: context, uuid: coin.uuid),
-          );
+          // Exhaustive over the sealed `ListItem`: adding a third kind of row
+          // stops this compiling rather than rendering a blank line.
+          return switch (items[index]) {
+            CoinListItem(:final coin) => CoinRow(
+              coin: coin,
+              // Task 2: any row opens the detail sheet (D8).
+              onTap: () =>
+                  showCoinDetailSheet(context: context, uuid: coin.uuid),
+            ),
+            InviteListItem() => const InviteRow(),
+          };
         },
       ),
     );

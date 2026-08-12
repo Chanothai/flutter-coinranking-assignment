@@ -83,11 +83,11 @@
 
   "inviteTitle": "Invite Friends",
   "@inviteTitle": {
-    "description": "Title of the invite row injected into the coin list."
+    "description": "Title of the invite row injected into the coin list at rows 5, 10, 20, 40, 80 and 160; tapping the row opens the system share sheet."
   },
 
-  "inviteSubtitle": "Invite your friends and get rewarded",
+  "inviteSubtitle": "Get bonus coins for each friend!",
   "@inviteSubtitle": {
-    "description": "Subtitle of the invite row explaining the incentive to share the app."
+    "description": "Subtitle of the invite row explaining the reward for sharing the app, as shown in design 07-1.png."
   }
 }

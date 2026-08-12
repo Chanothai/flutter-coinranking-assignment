@@ -20,10 +20,15 @@ class CoinRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// Where the hairline separator starts: past the icon, under the symbol.
-  static const double dividerIndent = _horizontalPadding + kCoinIconSize + _gap;
+  static const double dividerIndent = horizontalPadding + kCoinIconSize + gap;
 
-  static const double _horizontalPadding = 16;
-  static const double _gap = 12;
+  /// Padding between a row's content and the edges of the screen. Public so the
+  /// invite row can line its icon and title up with the coin rows it sits
+  /// between instead of guessing the same numbers.
+  static const double horizontalPadding = 16;
+
+  /// Space between the icon and the text beside it.
+  static const double gap = 12;
 
   @override
   Widget build(BuildContext context) {
@@ -33,13 +38,13 @@ class CoinRow extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: _horizontalPadding,
+          horizontal: horizontalPadding,
           vertical: 14,
         ),
         child: Row(
           children: [
             CoinIcon(iconUrl: coin.iconUrl),
-            const SizedBox(width: _gap),
+            const SizedBox(width: gap),
             // The only flexible child, deliberately: the price and the change
             // pill are laid out at their natural width first and the symbol
             // column absorbs whatever is left. Giving the price a flex share
@@ -69,7 +74,7 @@ class CoinRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: _gap),
+            const SizedBox(width: gap),
             Text(
               formatPrice(coin.price),
               maxLines: 1,

@@ -23,6 +23,14 @@ const Color kChangeDownColor = Color(0xFFEF5350);
 /// white text at the pill's font size.
 const Color kChangeOnColor = Color(0xFFFFFFFF);
 
+/// Background of the "Invite Friends" row (task 7).
+///
+/// Sampled from design `07-1.png` (`#EDE7F6`), a lavender tint the generated
+/// scheme has no exact token for: `secondaryContainer` (`#E8DEF8`) is more
+/// saturated and `surfaceContainerHighest` (`#E6E0E9`) is greyer. The row's
+/// whole job is to look unlike a coin row, so the design's own tint wins.
+const Color kInviteBackgroundColor = Color(0xFFEDE7F6);
+
 /// Colour of the "Read more" link on the detail sheet.
 ///
 /// Sampled from design `02-1.png` (`#1D9AF3`). Deliberately outside the
