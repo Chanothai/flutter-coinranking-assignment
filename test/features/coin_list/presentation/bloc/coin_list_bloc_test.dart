@@ -7,6 +7,7 @@ import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
 import 'package:mobile_assignment/features/coin_list/domain/repositories/coin_repository.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_bloc.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/composition/split_top_coins.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../helpers/coin_factory.dart';
@@ -34,6 +35,11 @@ void main() {
 
   /// A page the API cut short, which is the only end-of-data signal (D1).
   final shortPage = buildCoins(4, startRank: kCoinPageSize + 1);
+
+  /// Page 1 as the Bloc stores it once the Top-3 split has been applied (D1):
+  /// ranks 1–3 in the section, the other seven starting the main list.
+  final topThree = pageOne.take(kTopCoinCount).toList();
+  final mainListPageOne = pageOne.skip(kTopCoinCount).toList();
 
   setUp(() {
     repository = _MockCoinRepository();
@@ -123,6 +129,14 @@ void main() {
     coins: pageOne,
   );
 
+  /// The state a successful *browse* first page leaves behind: the Top-3
+  /// section filled and the main list holding the seven coins below it (D1).
+  final loadedRanking = CoinListState(
+    status: CoinListStatus.success,
+    topCoins: topThree,
+    coins: mainListPageOne,
+  );
+
   /// Runs [body] against a Bloc whose clock the test controls.
   ///
   /// The 1-second debounce is crossed by *advancing* time, never by sleeping
@@ -194,15 +208,25 @@ void main() {
 
     group('first page', () {
       blocTest<CoinListBloc, CoinListState>(
-        'emits [loading, success] with the ten coins of the first page '
-        'when started',
+        'emits [loading, success] with the ten coins of the first page, split '
+        'into the Top-3 section and the main list, when started',
         setUp: () => stubCoins(pageOne),
         build: buildBloc,
         act: (bloc) => bloc.add(const CoinListStarted()),
         expect: () => [
           const CoinListState(status: CoinListStatus.loading),
-          CoinListState(status: CoinListStatus.success, coins: pageOne),
+          loadedRanking,
         ],
+        verify: (bloc) {
+          // D1 in one assertion: ten coins arrived, three went to the section,
+          // seven to the list, and none of them is in both.
+          expect(bloc.state.topCoins, hasLength(3));
+          expect(bloc.state.coins, hasLength(7));
+          expect(
+            [...bloc.state.topCoins, ...bloc.state.coins],
+            pageOne,
+          );
+        },
       );
 
       blocTest<CoinListBloc, CoinListState>(
@@ -260,7 +284,7 @@ void main() {
             failure: NetworkFailure(),
           ),
           const CoinListState(status: CoinListStatus.loading),
-          CoinListState(status: CoinListStatus.success, coins: pageOne),
+          loadedRanking,
         ],
       );
 
@@ -273,7 +297,11 @@ void main() {
           const CoinListState(status: CoinListStatus.loading),
           CoinListState(
             status: CoinListStatus.success,
-            coins: buildCoins(4),
+            // Split all the same: three cards and a one-coin list (D1).
+            topCoins: buildCoins(4).take(3).toList(),
+            coins: buildCoins(4).skip(3).toList(),
+            // Read from the four coins the API returned, never from the one
+            // coin left in the main list.
             hasReachedEnd: true,
           ),
         ],
@@ -302,10 +330,18 @@ void main() {
             coins: [...pageOne, ...pageTwo],
             isRefreshing: true,
           ),
-          CoinListState(status: CoinListStatus.success, coins: refreshedPage),
+          CoinListState(
+            status: CoinListStatus.success,
+            topCoins: refreshedPage.take(3).toList(),
+            coins: refreshedPage.skip(3).toList(),
+          ),
         ],
         verify: (bloc) {
-          expect(bloc.state.coins, hasLength(kCoinPageSize));
+          // Seven in the list and three in the section: the refreshed page is
+          // split exactly as a cold start is (D1), not appended to the twenty
+          // coins that were on screen.
+          expect(bloc.state.coins, hasLength(kCoinPageSize - 3));
+          expect(bloc.state.topCoins, hasLength(3));
           expect(bloc.state.isRefreshing, isFalse);
         },
       );
@@ -560,6 +596,71 @@ void main() {
       );
     });
 
+    group('Top-3 section', () {
+      blocTest<CoinListBloc, CoinListState>(
+        'appends the next page to the main list and leaves the section '
+        'untouched',
+        setUp: () => stubCoins(pageTwo),
+        build: buildBloc,
+        seed: () => loadedRanking,
+        act: (bloc) => bloc.add(const CoinListNextPageRequested()),
+        expect: () => [
+          loadedRanking.copyWith(isLoadingMore: true),
+          loadedRanking.copyWith(coins: [...mainListPageOne, ...pageTwo]),
+        ],
+        verify: (bloc) {
+          // Only the first page is ever split (D1): page 2 arrives whole, so
+          // the list grows to seventeen while the section stays at three.
+          expect(bloc.state.coins, hasLength(17));
+          expect(bloc.state.topCoins, topThree);
+          expect(
+            bloc.state.coins.map((coin) => coin.rank),
+            List<int>.generate(17, (index) => index + 4),
+            reason: 'the main list starts at rank 4 and stays in order',
+          );
+        },
+      );
+
+      searchTest(
+        'never splits a page of search results into a section',
+        (bloc, states, clock) {
+          final results = buildCoins(kCoinPageSize, startRank: 501);
+          stubSearch('bit', results);
+
+          searchFor(bloc, clock, 'bit');
+
+          // All ten results are rows; there is no ranking to take a top three
+          // from, and task 6 puts the section on the ranking only (D3).
+          expect(bloc.state.topCoins, isEmpty);
+          expect(bloc.state.coins, results);
+        },
+      );
+
+      searchTest(
+        'hides the section while searching and restores it when the search is '
+        'cleared',
+        (bloc, states, clock) {
+          stubCoins(pageOne);
+          stubSearch('bit', buildCoins(kCoinPageSize, startRank: 501));
+
+          bloc.add(const CoinListStarted());
+          clock.flushMicrotasks();
+          expect(bloc.state.topCoins, topThree);
+
+          searchFor(bloc, clock, 'bit');
+          expect(bloc.state.topCoins, isEmpty);
+          expect(bloc.state.mode, CoinListMode.search);
+
+          clearSearch(bloc);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.mode, CoinListMode.browse);
+          expect(bloc.state.topCoins, topThree);
+          expect(bloc.state.coins, mainListPageOne);
+        },
+      );
+    });
+
     group('search', () {
       /// Results carry ranks far from the ranking's, so a state holding browse
       /// coins can never be mistaken for one holding results.
@@ -647,7 +748,8 @@ void main() {
 
             expect(states, isEmpty);
             expect(bloc.state.mode, CoinListMode.browse);
-            expect(bloc.state.coins, pageOne);
+            expect(bloc.state.coins, mainListPageOne);
+            expect(bloc.state.topCoins, topThree);
             verifyNoSearchRequest();
           },
         );
@@ -864,11 +966,11 @@ void main() {
             // Microtasks only: not one millisecond of the debounce is spent.
             clock.flushMicrotasks();
 
-            expect(states, [
-              CoinListState(status: CoinListStatus.success, coins: pageOne),
-            ]);
+            expect(states, [loadedRanking]);
             expect(bloc.state.mode, CoinListMode.browse);
             expect(bloc.state.query, isEmpty);
+            // Task 6: the section comes back with the ranking it belongs to.
+            expect(bloc.state.topCoins, topThree);
             // Only the original load: the ranking was restored, not refetched.
             verify(() => repository.getCoins(offset: 0)).called(1);
           },
@@ -891,7 +993,8 @@ void main() {
 
             expect(states, isEmpty);
             expect(bloc.state.mode, CoinListMode.browse);
-            expect(bloc.state.coins, pageOne);
+            expect(bloc.state.coins, mainListPageOne);
+            expect(bloc.state.topCoins, topThree);
             verifyNoSearchRequest();
           },
         );
@@ -910,7 +1013,7 @@ void main() {
 
             expect(states, [
               const CoinListState(status: CoinListStatus.loading),
-              CoinListState(status: CoinListStatus.success, coins: pageOne),
+              loadedRanking,
             ]);
             verify(() => repository.getCoins(offset: 0)).called(1);
           },

@@ -5,6 +5,7 @@ import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
 import 'package:mobile_assignment/features/coin_list/domain/repositories/coin_repository.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_event.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_state.dart';
+import 'package:mobile_assignment/features/coin_list/presentation/composition/split_top_coins.dart';
 import 'package:stream_transform/stream_transform.dart';
 
 export 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_event.dart';
@@ -228,12 +229,22 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
   Future<void> _fetchFirstPage(Emitter<CoinListState> emit) async {
     try {
       final page = await repository.getCoins(offset: 0, search: _search);
+      // Task 6: in the ranking, the first three coins are the Top-3 section and
+      // leave the main list (D1). Search results have no ranking to take a top
+      // three from, so they are never split (D3) — which is also why the split
+      // reads the mode from the state instead of taking the caller's word.
+      final split = state.mode == CoinListMode.browse
+          ? splitTopCoins(page)
+          : (top: const <Coin>[], rest: page);
       emit(
         state.copyWith(
           status: CoinListStatus.success,
+          topCoins: split.top,
           // Assignment, replaced — never appended: a refresh is a reload of all
           // coin data, so page 1 is the whole list again.
-          coins: page,
+          coins: split.rest,
+          // From the raw response, never from `coins.length`: page 1 consumed
+          // ten coins while contributing seven to the list (D1).
           hasReachedEnd: _isLastPage(page),
           isLoadingMore: false,
           isRefreshing: false,
