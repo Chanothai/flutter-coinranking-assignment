@@ -28,7 +28,10 @@ Never l10n, never tests for shipped code.
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ✅ Done | `a3914b2` `0690c55` | **185** (+20) | 0 issues | 16:35 | ahead |
 | 7 | l10n sweep (task 8) | ✅ Done | `ec165be` `b47e76a` | **186** (+1) | 0 issues | 16:47 | ahead |
 | 8 | code-critic review, single pass + fixes | ✅ Done | `8ab528e` `5c30be3` + this doc commit | **190** (+4) | 0 issues | 17:25 | ahead |
-| 9 | README, screenshots, device pass, security scan | ⬜ Pending | | | | | |
+| 9 | README, screenshots, device pass, security scan | ✅ Done | `4645b00` `a69d2c6` `0a0804b` + this doc commit | **190** (+0) | 0 issues | 21:30 | ahead |
+
+All nine slices complete. Assignment tasks 1–8 shipped; nothing cut, nothing deferred by the
+cut ladder.
 
 Out-of-band (not slices): `d64f6a2` architecture diagrams + Bloc justification (D13),
 `4464913` untracked `.claude/` and `KICKOFF_PROMPT.md` from the deliverable.
@@ -627,3 +630,137 @@ ten-entry page), one pins `hasReachedEnd: false` for that page at the Bloc.
 repaints anything by itself. Worth a glance during the slice 9 pass: type a query, tap the X
 while its spinner is up, and confirm the ranking stays the ranking with ranks 1–3 in the Top-3
 section.
+
+---
+
+## Slice 9 — Ship · 21:30 · ahead
+
+The full `run-verify-device` script on **both** form factors, the whole screenshot gallery
+retaken, `security-baseline` run for real, and the README written last so it could only claim
+what had already been seen.
+
+### Device pass — iPhone 17 simulator (iOS 26.5, 402×874), live API
+
+Driven end to end with real touch events, with the request log watched throughout, so every
+claim below is a count rather than an impression.
+
+| Check | Result |
+|---|---|
+| Cold start | full-screen loader, then ten coins; `offset=0` once |
+| Pagination | `offset=0,10,20,30,40` — **one request each**, no duplicate rows |
+| Bottom loader | visible under the last row while the next page is in flight, list still on screen |
+| Error → **Try again** → recovery | HTTP 500 → "Coinranking is not responding right now"; the retry re-issued `offset=0` and the ranking appeared |
+| Pull-to-refresh | indicator over the still-visible list, one `offset=0`, prices changed |
+| Detail sheet | one `GET /v2/coin/Qwsogvtv82FCd`; **"Read more" opened Safari**, not an in-app view; returning left the sheet untouched and fired nothing |
+| Search `bit` | **exactly one** request, `?limit=10&offset=0&search=bit`, **1.057 s after the last keystroke** |
+| Search pagination | `offset=10` then `offset=20` with the same query; the field stayed fixed while rows moved |
+| Refresh while searching | full over-drag → **no indicator, no request**; the same gesture after clearing produced both |
+| Clear | ranking restored, scrolled to top, **zero requests** (the snapshot restore) |
+| Empty state | `zzzqx` → "No coins found", not the error view |
+| Top-3 | BTC / ETH / USDT in the section, main list starting at **BNB, rank 4**, none of the three repeated below |
+| Invite rows | counted at rendered rows **5, 10, 20** in the ranking, and **5, 10** in the `bit` results |
+| Share sheet | *Copy* → pasted back into the search field → `https://www.7solutions.co.th/jobs`, exactly |
+| Software keyboard | brought up over the search results: the list shrinks above it, nothing is covered or clipped |
+
+**B1 held, under a test built so it could not pass by luck.** The plain attempt against the
+live API leaves a race window of a few hundred milliseconds, which is not proof. So a loopback
+proxy in front of the real API added a deliberate 3 s delay: the search request left after the
+1 s debounce, the **X was tapped 1.53 s later — with the spinner on screen** — and the search
+response landed ~1.5 s after that. The ranking came back with ranks 1–3 in the Top-3 section
+and **stayed** across six seconds of screenshots. Nothing repainted itself. The same proxy
+produced the honest full-screen-loader, bottom-loader and error→recovery captures, with real
+Coinranking data behind them; `dio_client.dart`'s base URL was pointed at it temporarily and is
+byte-identical to before.
+
+**Market-cap suffix after the slice 7 l10n change — verified on both surfaces**: a list row
+reads `$1.28 trillion` (BTC in the `bit` results), `$81.65 billion` (BNB), `$583.87 million`
+(BTW), and `$579,733.00` with no suffix below a million; the detail sheet's `Market Cap:` line
+reads **`$1.28 trillion`**. The l10n change is invisible, which is the point.
+
+Slice 4's null-website fallback was re-confirmed on live data: searching `nrg` and opening
+**Energi** renders the description and **no "Read more"**.
+
+### Device pass — iPad Pro 11" simulator (834×1194), the last carried risk
+
+Never verified before this slice, and "Responsive UI (multi-screen size support)" is an
+explicit evaluation criterion. **Nothing needed fixing.**
+
+- **Portrait (834pt) and landscape (1194pt)**: the 640pt cap centres the content with real
+  margins on both sides rather than stretching rows across the full width. The search field,
+  the Top-3 cards and the list all sit inside the same column.
+- **Top-3 cards** flex across three columns at both widths with no overflow.
+- **Detail sheet** is width-constrained and centred, not full-bleed — D8 as specified.
+- **Text scale**: raised to `extra-extra-extra-large` (~1.35×, above the 1.3 target) in both
+  orientations. Rows, cards, the invite row and the sheet all grow without clipping; no
+  overflow line anywhere.
+- **Share sheet** renders as a popover with its arrow **anchored to the tapped invite row** —
+  `ShareParams.sharePositionOrigin`, added blind in slice 6, doing exactly what it was added
+  for on the only device that shows it.
+
+**Session logs across all five runs (three iPhone, one iPad, one proxy run): zero `RenderFlex`
+lines, zero overflow lines, zero exceptions.**
+
+### Fixed during the pass
+
+**Android release builds had no network permission.** Flutter's template declares
+`android.permission.INTERNET` in the **debug and profile** manifests only — the tool needs it
+for the VM service — and leaves `src/main/AndroidManifest.xml` without it. Every screen in this
+app is backed by an HTTPS API, so a release APK would have failed every request while debug
+builds worked perfectly. Found by the `security-baseline` M8 permission audit (which looks for
+*unnecessary* permissions and turned up a missing necessary one). One line plus a comment
+explaining why it is not redundant with the template's.
+
+That is the only code change in this slice. The device pass found no other defect.
+
+### Security baseline, run for real
+
+| Check | Output |
+|---|---|
+| Full-history grep for the key **value** (`git log -p --all`) | **0 occurrences** |
+| Full-history grep for any secret-shaped assignment (`(x-access-token\|api[_-]?key)…[A-Za-z0-9_-]{16,}`) | **CLEAN — no hits** |
+| Working tree, same pattern, over `lib/ test/ android/ ios/` | **CLEAN — no hits** |
+| `grep -rn "badCertificateCallback\|usesCleartextTraffic\|print(" lib/` | **CLEAN — no hits** |
+| `.gitignore` | covers `.env`, `.env.*`, `*.keystore`, `*.jks`, `key.properties`, `**/android/key.properties` |
+| Android permissions | `INTERNET` only, in all three manifests after the fix above |
+| iOS ATS | no `NSAppTransportSecurity` / `NSAllowsArbitraryLoads` exception |
+| Release path | `debugShowCheckedModeBanner: false`; the log interceptor is behind `kDebugMode` |
+
+The broad `git log -p --all | grep -i "x-access-token\|api.key"` from the skill returns ~60
+lines, every one of them a *word*: the header name in a doc, `kApiKeyHeader`, `errorApiKey`,
+`--dart-define` instructions, the hooks' own scan patterns. The narrower runs above are the
+ones that would catch a leak, and they are empty.
+
+### Screenshots
+
+All fifteen retaken in this slice — the earliest carried a debug ribbon and predated the Top-3
+and invite sections. `docs/screenshots/` now holds the coin list, the detail sheet, the
+no-website sheet, the full-screen loader, the bottom loader, the error state, the refresh
+indicator, search results, the empty search, the Top-3 section with the list scrolled beneath
+it, an invite row, an invite in search results, the share sheet, and the tablet in both
+orientations. Named `NN-<task>.png` so the README's task table can reference them predictably.
+
+### README
+
+The stub is replaced. Written for a reviewer reading it cold: what it is, run steps that work
+from a clean clone in under five minutes with the reviewer's **own** key and an explicit note
+on what a missing `--dart-define` looks like (D12), the eight-task table with the screenshot
+that proves each one, an architecture diagram with pointers into `docs/`, the four required
+decisions one line each, a per-package justification, and a four-line security note.
+
+Two things a reviewer would otherwise file as defects are pre-empted with their reasons: **page
+1 showing seven rows** under the Top-3 section (D1, one request per page) and **USDC rendering
+as a black circle** (its SVG styles fills through a CSS `<style>` block that
+`vector_graphics_compiler` drops — named as an upstream limitation, with the CSS-preprocessing
+workaround stated and the reason it was not taken).
+
+One claim in the brief was checked rather than repeated: `sqflite` is **not** pulled in by
+`share_plus`. `flutter pub deps` shows the chain is `cached_network_image` →
+`flutter_cache_manager` → `sqflite`. The README says so.
+
+### Final gate
+
+`flutter analyze` **0 issues** · `flutter test` **190 passing** · `dart format
+--set-exit-if-changed` over all 68 tracked Dart files **clean** · `flutter build ios --debug
+--simulator` **succeeds**.
+
+**Stop here — Human Gate 2.** Nothing is pushed.
