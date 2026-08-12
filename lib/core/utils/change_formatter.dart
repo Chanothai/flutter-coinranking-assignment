@@ -37,6 +37,11 @@ class FormattedChange extends Equatable {
 }
 
 /// `+1.23` / `-1.23` — the sign is part of the pattern, never string surgery.
+///
+/// The pattern and the trailing `%` are number formatting, not translatable
+/// prose, so they belong to `intl` rather than to the ARB — as do the `$` and
+/// the grouping in `price_formatter` and `market_cap_formatter`. The one word
+/// in any of them, the market-cap suffix, *is* an ARB message.
 final NumberFormat _signedTwoDecimals = NumberFormat(
   '+#,##0.00;-#,##0.00',
   'en_US',

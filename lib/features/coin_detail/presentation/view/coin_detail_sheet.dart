@@ -187,6 +187,10 @@ class _CoinDetailContent extends StatelessWidget {
 }
 
 /// `Bitcoin (BTC)` — the name in the coin's own colour, the symbol in grey.
+///
+/// The parentheses are punctuation around two pieces of API data, not a
+/// sentence, and the two spans carry different styles — so they stay spans
+/// rather than becoming one ARB message with `{name}` and `{symbol}`.
 class _NameLine extends StatelessWidget {
   const _NameLine({required this.coin});
 
@@ -223,6 +227,11 @@ class _NameLine extends StatelessWidget {
 }
 
 /// One `Label: value` line, the label bold as in the design.
+///
+/// [label] is a whole ARB message including its colon, so a translator owns the
+/// punctuation; only the separating space is added here. The label and the
+/// value are not merged into a single parameterized message because the design
+/// renders them in two different weights, which needs two spans.
 class _LabelledValue extends StatelessWidget {
   const _LabelledValue({required this.label, required this.value});
 
