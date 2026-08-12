@@ -19,6 +19,10 @@ fetch() {
   sleep 1.5
 }
 
+# coin_detail_nulls.json is hand-authored, not fetched: it is a trimmed detail
+# payload with null description/websiteUrl/color/iconUrl and a non-numeric
+# price, so the defensive DTO paths are tested against a realistic shape.
 fetch "${BASE_URL}/coins?limit=10" "${OUT_DIR}/coins_list.json"
+fetch "${BASE_URL}/coins?search=bit" "${OUT_DIR}/coins_search.json"
 fetch "${BASE_URL}/coin/Qwsogvtv82FCd" "${OUT_DIR}/coin_detail_btc.json"
 fetch "${BASE_URL}/coin/Qwsogvtv82FCd/history?timePeriod=24h" "${OUT_DIR}/coin_history_btc.json"

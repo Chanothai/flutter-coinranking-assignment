@@ -1,0 +1,38 @@
+{
+  "status": "success",
+  "data": {
+    "coin": {
+      "uuid": "zNZHO_Sjf",
+      "symbol": "NULLCOIN",
+      "name": "Null Coin",
+      "description": null,
+      "color": null,
+      "iconUrl": null,
+      "websiteUrl": null,
+      "links": [],
+      "supply": { "confirmed": false, "max": null, "total": null, "circulating": null },
+      "24hVolume": null,
+      "marketCap": null,
+      "fullyDilutedMarketCap": null,
+      "price": "n/a",
+      "btcPrice": null,
+      "priceAt": 1786511460,
+      "change": null,
+      "rank": null,
+      "sparkline": [null, null],
+      "allTimeHigh": { "price": null, "timestamp": null },
+      "coinrankingUrl": "https://coinranking.com/coin/zNZHO_Sjf+nullcoin",
+      "tier": 3,
+      "lowVolume": true,
+      "listedAt": null,
+      "hasContent": false,
+      "notices": null,
+      "contractAddresses": [],
+      "tags": [],
+      "isWrappedTrustless": false,
+      "wrappedTo": null,
+      "coinGeckoId": null,
+      "coinMarketCapId": null
+    }
+  }
+}
