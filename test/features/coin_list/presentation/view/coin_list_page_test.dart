@@ -58,7 +58,7 @@ void main() {
         ).thenAnswer((_) async {
           attempt++;
           if (attempt == 1) throw const NetworkFailure();
-          return coins;
+          return buildPage(coins);
         });
 
         late final _RecordingCoinListBloc bloc;

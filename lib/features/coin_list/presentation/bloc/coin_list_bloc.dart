@@ -2,6 +2,7 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
+import 'package:mobile_assignment/features/coin_list/domain/entities/coin_page.dart';
 import 'package:mobile_assignment/features/coin_list/domain/repositories/coin_repository.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_event.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_state.dart';
@@ -250,8 +251,8 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
       // this request was issued for, not the caller's word for it. Past the
       // guard above the two are the same, which is exactly the point.
       final split = mode == CoinListMode.browse
-          ? splitTopCoins(page)
-          : (top: const <Coin>[], rest: page);
+          ? splitTopCoins(page.coins)
+          : (top: const <Coin>[], rest: page.coins);
       emit(
         state.copyWith(
           status: CoinListStatus.success,
@@ -313,7 +314,7 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
       if (_isStale(mode, query)) return;
       emit(
         state.copyWith(
-          coins: [...state.coins, ...page],
+          coins: [...state.coins, ...page.coins],
           hasReachedEnd: _isLastPage(page),
           isLoadingMore: false,
           clearNextPageFailure: true,
@@ -338,5 +339,10 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
       state.mode != mode || state.query != query;
 
   /// The end of the data is a short page, never a coin count (D1).
-  bool _isLastPage(List<Coin> page) => page.length < kCoinPageSize;
+  ///
+  /// [CoinPage.receivedCount], not `coins.length`: page 1 gives three of its
+  /// ten coins to the Top-3 section, and a page that lost an unparsable entry
+  /// still came back full. Either read of `coins.length` would end the list
+  /// early and for good.
+  bool _isLastPage(CoinPage page) => page.receivedCount < kCoinPageSize;
 }

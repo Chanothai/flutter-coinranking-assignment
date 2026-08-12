@@ -16,13 +16,12 @@ export 'package:mobile_assignment/features/coin_detail/presentation/bloc/coin_de
 class CoinDetailBloc extends Bloc<CoinDetailEvent, CoinDetailState> {
   CoinDetailBloc({required this.repository, required this.uuid})
     : super(const CoinDetailState()) {
-    // `restartable()`: a retry tapped while a slow request is still in flight
-    // supersedes it, so the older answer can never overwrite the newer one.
-    on<CoinDetailRequested>(
-      (event, emit) => _load(emit),
-      transformer: restartable(),
-    );
-    on<CoinDetailRetried>(
+    // One handler over the whole sealed event type, deliberately: both events
+    // mean "load this coin", and `restartable()` only cancels handlers
+    // registered under the *same* type. Registered per event — the obvious
+    // shape — a retry tapped while a slow first request was in flight would
+    // not supersede it, and the older answer could still land last.
+    on<CoinDetailEvent>(
       (event, emit) => _load(emit),
       transformer: restartable(),
     );

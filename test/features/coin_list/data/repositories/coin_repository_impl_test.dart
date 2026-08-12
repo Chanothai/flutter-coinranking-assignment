@@ -51,12 +51,13 @@ void main() {
     test('returns the coins of a real page as domain entities', () async {
       stubCoins(fixtureJson('coins_list.json'));
 
-      final coins = await repository.getCoins(offset: 0);
+      final page = await repository.getCoins(offset: 0);
 
-      expect(coins, hasLength(10));
-      expect(coins.first.symbol, 'BTC');
-      expect(coins.first.price, 63750.985607528186);
-      expect(coins.first.rank, 1);
+      expect(page.coins, hasLength(10));
+      expect(page.receivedCount, 10);
+      expect(page.coins.first.symbol, 'BTC');
+      expect(page.coins.first.price, 63750.985607528186);
+      expect(page.coins.first.rank, 1);
     });
 
     test('requests the page with the given limit and offset', () async {
@@ -78,7 +79,7 @@ void main() {
     test('adds the search parameter while keeping pagination', () async {
       stubCoins(fixtureJson('coins_search.json'));
 
-      final coins = await repository.getCoins(offset: 10, search: 'bit');
+      final page = await repository.getCoins(offset: 10, search: 'bit');
 
       final captured = verify(
         () => dio.get<dynamic>(
@@ -88,7 +89,7 @@ void main() {
       ).captured.single;
 
       expect(captured, {'limit': 10, 'offset': 10, 'search': 'bit'});
-      expect(coins, hasLength(28));
+      expect(page.coins, hasLength(28));
     });
 
     test('omits the search parameter for a blank query', () async {
@@ -186,10 +187,32 @@ void main() {
         },
       });
 
-      final coins = await repository.getCoins(offset: 0);
+      final page = await repository.getCoins(offset: 0);
 
-      expect(coins, hasLength(1));
-      expect(coins.single.price, 1.5);
+      expect(page.coins, hasLength(1));
+      expect(page.coins.single.price, 1.5);
+    });
+
+    test('reports how many entries the API sent, not how many survived '
+        'parsing', () async {
+      // The count the caller ends the list on (D1). Dropping the unusable
+      // entry *and* the page length with it would tell a full page of ten
+      // apart from the last page of nine — and stop pagination for good.
+      stubCoins({
+        'status': 'success',
+        'data': {
+          'coins': [
+            for (var i = 0; i < 9; i++)
+              {'uuid': 'coin-$i', 'symbol': 'C$i', 'name': 'Coin $i'},
+            'garbage',
+          ],
+        },
+      });
+
+      final page = await repository.getCoins(offset: 0);
+
+      expect(page.coins, hasLength(9));
+      expect(page.receivedCount, 10);
     });
   });
 

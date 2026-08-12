@@ -1,5 +1,6 @@
 import 'package:mobile_assignment/features/coin_detail/domain/entities/coin_detail.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
+import 'package:mobile_assignment/features/coin_list/domain/entities/coin_page.dart';
 
 /// A single coin, close to what the API returns for Bitcoin.
 ///
@@ -43,6 +44,14 @@ CoinDetail buildCoinDetail({
     websiteUrl: websiteUrl,
   );
 }
+
+/// Wraps [coins] as the repository returns them.
+///
+/// [receivedCount] defaults to the coin count — the normal case, where the API
+/// sent nothing the parser had to drop. Pass it explicitly to describe a page
+/// that arrived full but lost an entry on the way in.
+CoinPage buildPage(List<Coin> coins, {int? receivedCount}) =>
+    CoinPage(coins: coins, receivedCount: receivedCount ?? coins.length);
 
 /// Builds a deterministic page of coins for Bloc and composition tests.
 ///

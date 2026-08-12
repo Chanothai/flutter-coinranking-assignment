@@ -112,9 +112,12 @@ void main() {
       'keeps only the newest answer when a retry restarts a request that is '
       'still in flight',
       setUp: () {
-        var attempt = 0;
+        var attempts = 0;
         when(() => repository.getCoinDetail(any())).thenAnswer((_) async {
-          attempt++;
+          // Read *before* awaiting: a counter read afterwards would be at its
+          // final value in both answers, and the assertion below would hold
+          // however the two requests interleaved.
+          final attempt = ++attempts;
           // The first request is the slow one, so without `restartable()` it
           // would land last and overwrite the fresher answer.
           await Future<void>.delayed(

@@ -1,7 +1,7 @@
 import 'package:mobile_assignment/core/network/failure_mapper.dart';
 import 'package:mobile_assignment/features/coin_detail/domain/entities/coin_detail.dart';
 import 'package:mobile_assignment/features/coin_list/data/data_sources/coin_remote_data_source.dart';
-import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
+import 'package:mobile_assignment/features/coin_list/domain/entities/coin_page.dart';
 import 'package:mobile_assignment/features/coin_list/domain/repositories/coin_repository.dart';
 
 /// Maps wire DTOs onto domain entities and guarantees that everything leaving
@@ -12,18 +12,21 @@ class CoinRepositoryImpl implements CoinRepository {
   final CoinRemoteDataSource remoteDataSource;
 
   @override
-  Future<List<Coin>> getCoins({
+  Future<CoinPage> getCoins({
     required int offset,
     int limit = kCoinPageSize,
     String? search,
   }) async {
     try {
-      final dtos = await remoteDataSource.fetchCoins(
+      final page = await remoteDataSource.fetchCoins(
         offset: offset,
         limit: limit,
         search: search,
       );
-      return dtos.map((dto) => dto.toEntity()).toList();
+      return CoinPage(
+        coins: page.coins.map((dto) => dto.toEntity()).toList(),
+        receivedCount: page.receivedCount,
+      );
     } on Object catch (error) {
       throw mapError(error);
     }

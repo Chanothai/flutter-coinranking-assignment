@@ -48,8 +48,13 @@ void main() {
   CoinListBloc buildBloc() => CoinListBloc(repository: repository);
 
   /// Stubs the browse endpoint. [delay] keeps a call in flight long enough for
-  /// the concurrency tests to overlap with it.
-  void stubCoins(List<Coin> page, {Duration delay = Duration.zero}) {
+  /// the concurrency tests to overlap with it. [receivedCount] describes a page
+  /// the API sent in full but the parser could not read whole.
+  void stubCoins(
+    List<Coin> page, {
+    Duration delay = Duration.zero,
+    int? receivedCount,
+  }) {
     when(
       () => repository.getCoins(
         offset: any(named: 'offset'),
@@ -57,7 +62,7 @@ void main() {
       ),
     ).thenAnswer((_) async {
       if (delay > Duration.zero) await Future<void>.delayed(delay);
-      return page;
+      return buildPage(page, receivedCount: receivedCount);
     });
   }
 
@@ -88,7 +93,7 @@ void main() {
       ),
     ).thenAnswer((_) async {
       if (delay > Duration.zero) await Future<void>.delayed(delay);
-      return page;
+      return buildPage(page);
     });
   }
 
@@ -266,7 +271,7 @@ void main() {
           ).thenAnswer((_) async {
             attempt++;
             if (attempt == 1) throw const NetworkFailure();
-            return pageOne;
+            return buildPage(pageOne);
           });
         },
         build: buildBloc,
@@ -305,6 +310,23 @@ void main() {
             hasReachedEnd: true,
           ),
         ],
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'keeps paginating when a full page arrives with an entry the parser '
+        'had to drop',
+        // The page was ten long; nine coins came out of it. Judging the end of
+        // the data on the nine would stop the ranking dead — silently, with no
+        // error and no spinner — for one piece of junk in one page, so the
+        // API's count is what decides (D1).
+        setUp: () => stubCoins(buildCoins(9), receivedCount: kCoinPageSize),
+        build: buildBloc,
+        act: (bloc) => bloc.add(const CoinListStarted()),
+        verify: (bloc) {
+          expect(bloc.state.hasReachedEnd, isFalse);
+          expect(bloc.state.topCoins, hasLength(kTopCoinCount));
+          expect(bloc.state.coins, hasLength(6));
+        },
       );
     });
 
@@ -885,7 +907,7 @@ void main() {
               ),
             ).thenAnswer((invocation) async {
               final offset = invocation.namedArguments[#offset] as int;
-              return offset == 0 ? results : resultsPageTwo;
+              return buildPage(offset == 0 ? results : resultsPageTwo);
             });
 
             searchFor(bloc, clock, 'bit');
@@ -913,9 +935,9 @@ void main() {
               ),
             ).thenAnswer((invocation) async {
               final offset = invocation.namedArguments[#offset] as int;
-              if (offset == 0) return pageOne;
+              if (offset == 0) return buildPage(pageOne);
               await Future<void>.delayed(const Duration(seconds: 3));
-              return pageTwo;
+              return buildPage(pageTwo);
             });
             stubSearch('bit', results);
 

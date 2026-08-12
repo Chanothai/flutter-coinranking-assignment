@@ -1,6 +1,6 @@
 import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/features/coin_detail/domain/entities/coin_detail.dart';
-import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
+import 'package:mobile_assignment/features/coin_list/domain/entities/coin_page.dart';
 
 /// Coins per request, fixed at ten by task 1 of the assignment.
 ///
@@ -17,8 +17,10 @@ abstract class CoinRepository {
   /// Fetches one page of coins.
   ///
   /// [search] switches the request to the `?search=` endpoint, which paginates
-  /// exactly like the browse listing (task 5). Throws a [Failure].
-  Future<List<Coin>> getCoins({
+  /// exactly like the browse listing (task 5). Returns the page *and* the
+  /// number of entries the API sent, because that — not the coin count — is
+  /// what says whether there is another page ([CoinPage]). Throws a [Failure].
+  Future<CoinPage> getCoins({
     required int offset,
     int limit = kCoinPageSize,
     String? search,
