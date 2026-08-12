@@ -60,3 +60,6 @@ lib/l10n/app_localizations_*.dart
 # Engineering standards that DO belong to the project live in CLAUDE.md and docs/.
 .claude/
 KICKOFF_PROMPT.md
+
+# Local agent instructions — superseded for the deliverable by docs/ENGINEERING.md
+CLAUDE.md
