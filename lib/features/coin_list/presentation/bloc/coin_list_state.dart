@@ -90,6 +90,16 @@ class CoinListState extends Equatable {
   /// the list so an already-loaded list is never thrown away.
   final Failure? nextPageFailure;
 
+  /// True once a search has come back with nothing at all.
+  ///
+  /// Task 5 asks for a dedicated empty state, so this is deliberately *not*
+  /// expressed as a failure (D3): the request succeeded, the query simply
+  /// matches no coin.
+  bool get hasNoSearchResults =>
+      mode == CoinListMode.search &&
+      status == CoinListStatus.success &&
+      coins.isEmpty;
+
   /// Copies the state, with explicit flags for *clearing* the two nullable
   /// failures — `copyWith(failure: null)` cannot express "remove it".
   CoinListState copyWith({

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_assignment/core/network/failure.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
@@ -9,6 +12,17 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../helpers/coin_factory.dart';
 
 class _MockCoinRepository extends Mock implements CoinRepository {}
+
+/// A [CoinListBloc] that can start from an arbitrary state.
+///
+/// Exactly what `blocTest`'s `seed:` does, made available to the fake-clock
+/// tests below, which cannot use `blocTest` at all. The seed is applied before
+/// anything listens, so it never appears in the recorded state sequence.
+class _SeededCoinListBloc extends CoinListBloc {
+  _SeededCoinListBloc({required super.repository, CoinListState? seed}) {
+    if (seed != null) emit(seed);
+  }
+}
 
 void main() {
   late _MockCoinRepository repository;
@@ -50,12 +64,117 @@ void main() {
     ).thenThrow(failure);
   }
 
+  /// Stubs the `?search=` endpoint for one exact [query].
+  ///
+  /// Bound to the query rather than to `any()` so that a request carrying the
+  /// wrong term — an untrimmed one, or one the debounce should have discarded —
+  /// fails the test loudly instead of quietly returning these coins.
+  void stubSearch(
+    String query,
+    List<Coin> page, {
+    Duration delay = Duration.zero,
+  }) {
+    when(
+      () => repository.getCoins(
+        offset: any(named: 'offset'),
+        limit: any(named: 'limit'),
+        search: query,
+      ),
+    ).thenAnswer((_) async {
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
+      return page;
+    });
+  }
+
+  void stubSearchFailure(String query, Failure failure) {
+    when(
+      () => repository.getCoins(
+        offset: any(named: 'offset'),
+        limit: any(named: 'limit'),
+        search: query,
+      ),
+    ).thenThrow(failure);
+  }
+
+  /// Every call to the browse endpoint (`search` absent), whatever the offset.
+  void verifyNoBrowseRequest() => verifyNever(
+    () => repository.getCoins(
+      offset: any(named: 'offset'),
+      limit: any(named: 'limit'),
+    ),
+  );
+
+  /// Every call to the `?search=` endpoint, whatever the query or offset.
+  ///
+  /// `isNotNull` is what makes it a *search* assertion: a bare `any()` would
+  /// match the browse calls too, since those carry `search: null`.
+  void verifyNoSearchRequest() => verifyNever(
+    () => repository.getCoins(
+      offset: any(named: 'offset'),
+      limit: any(named: 'limit'),
+      search: any(named: 'search', that: isNotNull),
+    ),
+  );
+
   /// The state a successful first page leaves behind, used to seed the
   /// pagination tests instead of replaying the load.
   final loadedFirstPage = CoinListState(
     status: CoinListStatus.success,
     coins: pageOne,
   );
+
+  /// Runs [body] against a Bloc whose clock the test controls.
+  ///
+  /// The 1-second debounce is crossed by *advancing* time, never by sleeping
+  /// through it (`test-quality` rule 3): each of these tests completes in
+  /// microseconds and cannot flake on a loaded machine. `blocTest` cannot be
+  /// used for them because its `wait:` is a real `Future.delayed`.
+  void searchTest(
+    String description,
+    void Function(
+      CoinListBloc bloc,
+      List<CoinListState> states,
+      FakeAsync clock,
+    )
+    body, {
+    CoinListState? seed,
+  }) {
+    test(description, () {
+      fakeAsync((clock) {
+        final bloc = _SeededCoinListBloc(repository: repository, seed: seed);
+        final states = <CoinListState>[];
+        final subscription = bloc.stream.listen(states.add);
+        try {
+          body(bloc, states, clock);
+        } finally {
+          unawaited(subscription.cancel());
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        }
+      });
+    });
+  }
+
+  /// One keystroke. Nothing reaches the repository until the clock moves.
+  void type(CoinListBloc bloc, String query) =>
+      bloc.add(CoinListSearchQueryChanged(query));
+
+  /// The user stopped typing for long enough that the debounce fires.
+  void pauseTyping(FakeAsync clock) =>
+      clock.elapse(kSearchDebounce + const Duration(milliseconds: 1));
+
+  /// Types [query] and waits out the debounce, leaving the results loaded.
+  void searchFor(CoinListBloc bloc, FakeAsync clock, String query) {
+    type(bloc, query);
+    pauseTyping(clock);
+  }
+
+  /// Empties the field, exactly as the view does (see `CoinSearchField`): the
+  /// empty query goes down the debounced pipeline so it supersedes anything
+  /// queued there, and the undebounced clear restores browse mode at once.
+  void clearSearch(CoinListBloc bloc) => bloc
+    ..add(const CoinListSearchQueryChanged(''))
+    ..add(const CoinListSearchCleared());
 
   group('CoinListBloc', () {
     test('starts idle in browse mode with nothing loaded', () async {
@@ -439,6 +558,380 @@ void main() {
           loadedFirstPage.copyWith(coins: [...pageOne, ...pageTwo]),
         ],
       );
+    });
+
+    group('search', () {
+      /// Results carry ranks far from the ranking's, so a state holding browse
+      /// coins can never be mistaken for one holding results.
+      final results = buildCoins(kCoinPageSize, startRank: 501);
+      final resultsPageTwo = buildCoins(kCoinPageSize, startRank: 511);
+
+      /// A search state as the Bloc leaves it once results are on screen.
+      final loadedResults = CoinListState(
+        status: CoinListStatus.success,
+        mode: CoinListMode.search,
+        query: 'bit',
+        coins: results,
+      );
+
+      group('debounce', () {
+        searchTest(
+          'sends one request only, for the last query, when three keystrokes '
+          'land inside the debounce window',
+          (bloc, states, clock) {
+            stubSearch('bit', results);
+
+            // "b", "bi", "bit" — the burst a real user produces.
+            type(bloc, 'b');
+            clock.elapse(const Duration(milliseconds: 120));
+            type(bloc, 'bi');
+            clock.elapse(const Duration(milliseconds: 120));
+            type(bloc, 'bit');
+
+            clock.elapse(const Duration(milliseconds: 900));
+            verifyNoSearchRequest();
+
+            clock.elapse(const Duration(milliseconds: 200));
+            verify(
+              () => repository.getCoins(offset: 0, search: 'bit'),
+            ).called(1);
+            // Neither prefix was ever requested.
+            verifyNever(() => repository.getCoins(offset: 0, search: 'b'));
+            verifyNever(() => repository.getCoins(offset: 0, search: 'bi'));
+            expect(bloc.state.coins, results);
+          },
+        );
+
+        searchTest(
+          'restarts the one-second window on every keystroke instead of firing '
+          'at a fixed rate',
+          (bloc, states, clock) {
+            stubSearch('bi', results);
+
+            type(bloc, 'b');
+            clock.elapse(const Duration(milliseconds: 800));
+            type(bloc, 'bi');
+            // 1.6s since the first keystroke, but only 0.8s since the last.
+            clock.elapse(const Duration(milliseconds: 800));
+            verifyNoSearchRequest();
+
+            clock.elapse(const Duration(milliseconds: 300));
+            verify(
+              () => repository.getCoins(offset: 0, search: 'bi'),
+            ).called(1);
+          },
+        );
+
+        searchTest('trims the query before it reaches the API', (
+          bloc,
+          states,
+          clock,
+        ) {
+          stubSearch('bit', results);
+
+          searchFor(bloc, clock, '  bit  ');
+
+          verify(() => repository.getCoins(offset: 0, search: 'bit')).called(1);
+          expect(bloc.state.query, 'bit');
+        });
+
+        searchTest(
+          'ignores a whitespace-only query and stays on the ranking',
+          (bloc, states, clock) {
+            stubCoins(pageOne);
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+            states.clear();
+
+            searchFor(bloc, clock, '   ');
+
+            expect(states, isEmpty);
+            expect(bloc.state.mode, CoinListMode.browse);
+            expect(bloc.state.coins, pageOne);
+            verifyNoSearchRequest();
+          },
+        );
+      });
+
+      group('results', () {
+        searchTest(
+          'replaces the list with the results of the query, in search mode',
+          (bloc, states, clock) {
+            stubSearch('bit', results);
+
+            searchFor(bloc, clock, 'bit');
+
+            expect(states, [
+              // The ranking is gone the moment the search starts: no stale
+              // coins under a search field, and no Top-3 section (D3).
+              const CoinListState(
+                status: CoinListStatus.loading,
+                mode: CoinListMode.search,
+                query: 'bit',
+              ),
+              loadedResults,
+            ]);
+          },
+        );
+
+        searchTest(
+          'drops the Top-3 section when the ranking gives way to results',
+          // The shape slice 6 produces: page 1 split into a section of three
+          // and a main list of seven (D1). Searching must clear both.
+          (bloc, states, clock) {
+            stubSearch('bit', results);
+
+            searchFor(bloc, clock, 'bit');
+
+            expect(bloc.state.topCoins, isEmpty);
+            expect(bloc.state.coins, results);
+          },
+          seed: CoinListState(
+            status: CoinListStatus.success,
+            topCoins: pageOne.take(3).toList(),
+            coins: pageOne.skip(3).toList(),
+          ),
+        );
+
+        searchTest(
+          'shows the empty state, not a failure, when the query matches no '
+          'coin',
+          (bloc, states, clock) {
+            stubSearch('zzzz', const []);
+
+            searchFor(bloc, clock, 'zzzz');
+
+            expect(bloc.state.status, CoinListStatus.success);
+            expect(bloc.state.failure, isNull);
+            expect(bloc.state.coins, isEmpty);
+            expect(bloc.state.hasNoSearchResults, isTrue);
+          },
+        );
+
+        searchTest(
+          'abandons a search still in flight when the user types a new query',
+          (bloc, states, clock) {
+            stubSearch('bit', pageOne, delay: const Duration(seconds: 3));
+            stubSearch('doge', results);
+
+            searchFor(bloc, clock, 'bit');
+            searchFor(bloc, clock, 'doge');
+            // Long enough for the abandoned "bit" request to answer.
+            clock.elapse(const Duration(seconds: 5));
+
+            expect(bloc.state.query, 'doge');
+            expect(bloc.state.coins, results);
+            expect(
+              states.any((state) => state.coins.contains(pageOne.first)),
+              isFalse,
+              reason: 'a superseded search must never reach the screen',
+            );
+          },
+        );
+
+        searchTest(
+          'replays the search, not the ranking, when Try again follows a '
+          'failed search',
+          (bloc, states, clock) {
+            stubSearchFailure('bit', const RateLimitFailure());
+
+            searchFor(bloc, clock, 'bit');
+            expect(bloc.state.status, CoinListStatus.failure);
+            expect(bloc.state.failure, const RateLimitFailure());
+
+            stubSearch('bit', results);
+            bloc.add(const CoinListRetried());
+            clock.flushMicrotasks();
+
+            expect(bloc.state.mode, CoinListMode.search);
+            expect(bloc.state.coins, results);
+            verify(
+              () => repository.getCoins(offset: 0, search: 'bit'),
+            ).called(2);
+            // The retry must not quietly drop the user back into the ranking.
+            verifyNoBrowseRequest();
+          },
+        );
+
+        searchTest('ignores a refresh while results are on screen', (
+          bloc,
+          states,
+          clock,
+        ) {
+          stubSearch('bit', results);
+          searchFor(bloc, clock, 'bit');
+          states.clear();
+
+          bloc.add(const CoinListRefreshed());
+          clock.elapse(const Duration(seconds: 2));
+
+          expect(states, isEmpty);
+          expect(bloc.state.coins, results);
+          verifyNoBrowseRequest();
+        });
+      });
+
+      group('pagination inside results', () {
+        searchTest(
+          'asks for the next page of the same query and appends it',
+          (bloc, states, clock) {
+            when(
+              () => repository.getCoins(
+                offset: any(named: 'offset'),
+                limit: any(named: 'limit'),
+                search: 'bit',
+              ),
+            ).thenAnswer((invocation) async {
+              final offset = invocation.namedArguments[#offset] as int;
+              return offset == 0 ? results : resultsPageTwo;
+            });
+
+            searchFor(bloc, clock, 'bit');
+            bloc.add(const CoinListNextPageRequested());
+            clock.flushMicrotasks();
+
+            verify(
+              () => repository.getCoins(offset: kCoinPageSize, search: 'bit'),
+            ).called(1);
+            expect(bloc.state.coins, [...results, ...resultsPageTwo]);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+
+        searchTest(
+          'discards a browse page that lands after a search has taken over',
+          // The race from gotcha #7: page 2 of the ranking is still in flight
+          // when the user searches. Appending it would splice ranking coins
+          // into the results.
+          (bloc, states, clock) {
+            when(
+              () => repository.getCoins(
+                offset: any(named: 'offset'),
+                limit: any(named: 'limit'),
+              ),
+            ).thenAnswer((invocation) async {
+              final offset = invocation.namedArguments[#offset] as int;
+              if (offset == 0) return pageOne;
+              await Future<void>.delayed(const Duration(seconds: 3));
+              return pageTwo;
+            });
+            stubSearch('bit', results);
+
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+
+            bloc.add(const CoinListNextPageRequested());
+            clock.elapse(const Duration(milliseconds: 100));
+            expect(
+              bloc.state.isLoadingMore,
+              isTrue,
+              reason: 'the browse page must genuinely be in flight',
+            );
+
+            searchFor(bloc, clock, 'bit');
+            expect(bloc.state.coins, results);
+
+            // The abandoned browse page finally answers.
+            clock.elapse(const Duration(seconds: 5));
+
+            verify(
+              () => repository.getCoins(offset: kCoinPageSize),
+            ).called(1);
+            expect(bloc.state.mode, CoinListMode.search);
+            expect(bloc.state.coins, results);
+            expect(
+              states.any((state) => state.coins.contains(pageTwo.first)),
+              isFalse,
+              reason: 'a browse page must not append onto search results',
+            );
+          },
+        );
+      });
+
+      group('clearing', () {
+        searchTest(
+          'restores the ranking immediately, and without a request, when the '
+          'search is cleared',
+          (bloc, states, clock) {
+            stubCoins(pageOne);
+            stubSearch('bit', results);
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+            searchFor(bloc, clock, 'bit');
+            states.clear();
+
+            clearSearch(bloc);
+            // Microtasks only: not one millisecond of the debounce is spent.
+            clock.flushMicrotasks();
+
+            expect(states, [
+              CoinListState(status: CoinListStatus.success, coins: pageOne),
+            ]);
+            expect(bloc.state.mode, CoinListMode.browse);
+            expect(bloc.state.query, isEmpty);
+            // Only the original load: the ranking was restored, not refetched.
+            verify(() => repository.getCoins(offset: 0)).called(1);
+          },
+        );
+
+        searchTest(
+          'stays on the ranking when a query still inside its debounce window '
+          'is cancelled by a clear',
+          (bloc, states, clock) {
+            stubCoins(pageOne);
+            stubSearch('bit', results);
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+            states.clear();
+
+            type(bloc, 'bit');
+            clock.elapse(const Duration(milliseconds: 300));
+            clearSearch(bloc);
+            clock.elapse(const Duration(seconds: 3));
+
+            expect(states, isEmpty);
+            expect(bloc.state.mode, CoinListMode.browse);
+            expect(bloc.state.coins, pageOne);
+            verifyNoSearchRequest();
+          },
+        );
+
+        searchTest(
+          'loads the ranking when the search is cleared before the ranking '
+          'ever loaded',
+          (bloc, states, clock) {
+            stubSearch('bit', results);
+            searchFor(bloc, clock, 'bit');
+            stubCoins(pageOne);
+            states.clear();
+
+            clearSearch(bloc);
+            clock.flushMicrotasks();
+
+            expect(states, [
+              const CoinListState(status: CoinListStatus.loading),
+              CoinListState(status: CoinListStatus.success, coins: pageOne),
+            ]);
+            verify(() => repository.getCoins(offset: 0)).called(1);
+          },
+        );
+
+        searchTest('does nothing when the list is already browsing', (
+          bloc,
+          states,
+          clock,
+        ) {
+          stubCoins(pageOne);
+          bloc.add(const CoinListStarted());
+          clock.flushMicrotasks();
+          states.clear();
+
+          clearSearch(bloc);
+          clock.elapse(const Duration(seconds: 3));
+
+          expect(states, isEmpty);
+        });
+      });
     });
   });
 }
