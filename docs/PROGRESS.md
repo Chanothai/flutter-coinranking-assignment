@@ -23,7 +23,7 @@ Never l10n, never tests for shipped code.
 | 1 | Scaffold, deps, lint, CI, l10n wiring (task 8 groundwork) | ✅ Done | `89bc187` `c392987` | 1 | 0 issues | 13:02 | ahead |
 | 2 | DTOs, repository, network, formatters | ✅ Done | `b157264` `15d2ee1` | **98** (+97) | 0 issues | 13:19 | ahead |
 | 3 | Coin list, infinite scroll, loading/error/retry (tasks 1, 3) | ✅ Done | `c413c40` `6fcd6d9` `c55a305` | **121** (+23) | 0 issues | 14:10 | ahead |
-| 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ⬜ Pending | | | | | |
+| 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ✅ Done | `e458f9c` `2eb6fed` | **148** (+27) | 0 issues | 14:45 | ahead |
 | 5 | Search: debounce, pagination, empty, clear (task 5) | ⬜ Pending | | | | | |
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ⬜ Pending | | | | | |
 | 7 | l10n sweep (task 8) | ⬜ Pending | | | | | |
@@ -187,3 +187,83 @@ rather than hacked around; revisit only if slice 8 or 9 has spare time.
   `ClipOval` would shave their corners.
 - The change pill is ~16pt wider than the design's because it contains the arrow — that is D6,
   chosen to satisfy task 1's explicit "red down arrow / green up arrow" wording.
+
+---
+
+## Slice 4 — Detail sheet + pull-to-refresh · 14:45 · ahead
+
+Assignment tasks **2** and **4**.
+
+**Shipped.** `CoinDetailBloc` (`CoinDetailRequested` / `CoinDetailRetried`, both `restartable()`),
+scoped to the sheet's route so closing it cannot touch the list's scroll position or pagination.
+`showCoinDetailSheet()` + `CoinDetailSheet`: modal bottom sheet over the dimmed list (D8) with a
+drag handle, the coin icon at 64pt, the **name tinted with `coin.color`** through the existing
+`hexToColor` (this is how task 2's colour requirement is satisfied — stated in a comment at the
+`TextSpan`), the symbol in grey parentheses, the change pill top-right, bold `Price:` /
+`Market Cap:` labels, the description and "Read more". Loading and error+retry live *inside* the
+sheet. `RefreshIndicator` on the list dispatching `CoinListRefreshed`, and
+`debugShowCheckedModeBanner: false`.
+
+`_loadFirstPage` is now shared by started / retried / refreshed, with an `isRefresh` flag that only
+picks the spinner: a refresh keeps the list on screen under the indicator, a cold start replaces it
+with the full-screen loader. The coins are **replaced**, never appended, and `hasReachedEnd` is
+recomputed, so a user who had scrolled to the end can paginate again.
+
+**Security (`security-baseline` M4).** `parseExternalUrl` in `core/utils/` is the only path to
+`url_launcher`: it trims, `Uri.tryParse`s, and returns a URL only for an absolute `http`/`https`
+one. Anything else — `javascript:`, `file:`, `tel:`, a custom scheme, a scheme-less string, blank —
+returns null and **the link is not rendered at all**, so an unvalidated string can never reach the
+launcher. Launch mode is `externalApplication`; a refused launch shows a localized snack bar.
+
+**Tests: 27 added, 148 total, all green.** 12 `parseExternalUrl` cases (including the three
+attack-shaped schemes), 6 `CoinDetailBloc` (`[loading, success]`, the uuid it asks for,
+`[loading, failure]`, retry clearing the failure, and a `restartable()` proof that a slow first
+answer cannot overwrite a newer one), 7 refresh `bloc_test`s (replaces rather than appends, offset 0,
+`hasReachedEnd` reset, `nextPageFailure` cleared, list kept on screen while refreshing, failed
+refresh → full-screen error with the indicator retracted, ignored in search mode), and the **two
+required widget tests**, pumped through `test/helpers/pump_app.dart`.
+
+| Required widget test | Asserts |
+|---|---|
+| 1 — `shows "No description" when the coin has no description` | `description: null` renders the localized fallback |
+| 2 — `shows "Read more" only when the coin has a usable website` | present for `https://bitcoin.org`; **absent** for `null`; absent for `javascript:alert(1)` |
+
+Test 2 asserts the positive case first on purpose: absence assertions alone would pass on a sheet
+that never renders the link.
+
+**Device pass (iPhone 17 simulator, live API).** Screenshots `docs/screenshots/02-detail-sheet.png`
+and `04-pull-to-refresh.png`.
+- Tapping BTC issued exactly one `GET /v2/coin/Qwsogvtv82FCd` (token redacted in the log) and the
+  sheet rendered real data over the dimmed list.
+- "Read more" opened **Safari**, not an in-app view (`◀ Mobile Assignment` in the status bar);
+  returning left the sheet exactly as it was, and dismissing it fired no further requests.
+- Pull-to-refresh: indicator over the still-visible list, one request at `offset=0`, prices
+  changed ($63,723.26 → $63,732.84), list back at the top.
+- Landscape: the sheet is capped at 640 and centred, not full-bleed. At the largest iOS content
+  size (~1.35×) the labels wrap onto two lines with no overflow and no clipping.
+- **Not seen on device: a coin with a null description or website.** Ranks 1–120, 500–520,
+  1500–1520 and 3000–3020 were sampled against the live API; every one had both fields except
+  **DX (DxChain Token), rank 1512, `websiteUrl: null`** — 151 pages down the infinite scroll, so it
+  is not reachable by hand. The fallbacks rest on the two widget tests and on the
+  `coin_detail_nulls.json` DTO tests, not on a sighting. Slice 5's search will make DX reachable.
+
+**Deviations and judgement calls.**
+- **A failed refresh shows the full-screen error**, discarding the visible list, rather than a
+  banner over stale coins. Task 4 calls refresh a reload of all coin data, so a half-refreshed list
+  would be a lie about what is on screen; **Try again** replays it (task 3). Recorded here rather
+  than as a new decision because it lives inside D8/D4 rather than contradicting them.
+- The sheet shows its own spinner instead of pre-filling from the list's `Coin` while the detail
+  request is in flight. Pre-filling would render a coin whose price came from a different request
+  than its description.
+- `kLinkColor` (`#1D9AF3`, sampled from `02-1.png`) is outside the `ColorScheme`: the design's link
+  is web-link blue, and a link tinted with the app's purple `primary` stops reading as a link.
+  `bottomSheetTheme.dragHandleSize` widened to 48×4 to match the design; the sheet's background
+  needed nothing — Material 3's `surfaceContainerLow` is already the design's `#F7F2FA`.
+- **Design details not matched.** The mockup's description renders `"Digital Gold"` in bold, i.e.
+  rich text inside the paragraph; the API returns plain text (the emphasis is the designer's), so
+  the description is rendered as plain text. Its greys are lighter than Material's
+  `onSurfaceVariant` (`#9A9A9A` vs `#49454F`); the darker scheme colour was kept for consistency
+  with the list rows shipped in slice 3 and for contrast.
+- `ChangeBadge` is imported across features (`coin_list/presentation/widgets` → the sheet) rather
+  than duplicated or moved: presentation-to-presentation reuse breaks no layer rule, and moving it
+  would have churned slice 3's files for no behavioural gain.
