@@ -1,0 +1,189 @@
+# Progress Log
+
+One row per slice, appended the moment that slice meets its definition of done — never in
+advance. Slice scope and order come from [PLAN.md](PLAN.md); decisions referenced as `Dn` are in
+[DECISIONS.md](DECISIONS.md).
+
+**Definition of done** (per `CLAUDE.md`, applied to every row below): `flutter analyze` = 0 ·
+the slice's tests green · loading / error / empty states handled · every user-visible string in
+`lib/l10n/app_en.arb` · DECISIONS.md updated if an ambiguity was resolved · 1–3 conventional
+commits with tests alongside their code.
+
+Day started ~12:40 (planning), Human Gate 1 cleared 13:00. **Cut-ladder trigger: if slice 5
+(search) has not started by 16:00**, the human is asked to invoke it — drop task 6, then task 7.
+Never l10n, never tests for shipped code.
+
+---
+
+## At a glance
+
+| Slice | Scope (assignment task) | Status | Commits | Tests (cumulative) | Analyze | Done | Time risk |
+|---|---|---|---|---|---|---|---|
+| 0 | Plan, decisions, architecture | ✅ Done | `58a95a7` | — | — | 13:01 | ahead |
+| 1 | Scaffold, deps, lint, CI, l10n wiring (task 8 groundwork) | ✅ Done | `89bc187` `c392987` | 1 | 0 issues | 13:02 | ahead |
+| 2 | DTOs, repository, network, formatters | ✅ Done | `b157264` `15d2ee1` | **98** (+97) | 0 issues | 13:19 | ahead |
+| 3 | Coin list, infinite scroll, loading/error/retry (tasks 1, 3) | ✅ Done | `c413c40` `6fcd6d9` `c55a305` | **121** (+23) | 0 issues | 14:10 | ahead |
+| 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ⬜ Pending | | | | | |
+| 5 | Search: debounce, pagination, empty, clear (task 5) | ⬜ Pending | | | | | |
+| 6 | Top-3 section + Invite Friends (tasks 6, 7) | ⬜ Pending | | | | | |
+| 7 | l10n sweep (task 8) | ⬜ Pending | | | | | |
+| 8 | code-critic review, single pass | ⬜ Pending | | | | | |
+| 9 | README, screenshots, device pass, security scan | ⬜ Pending | | | | | |
+
+Out-of-band (not slices): `d64f6a2` architecture diagrams + Bloc justification (D13),
+`4464913` untracked `.claude/` and `KICKOFF_PROMPT.md` from the deliverable.
+
+---
+
+## Slice 0 — Plan · 13:01 · ahead
+
+`docs/PLAN.md` (requirement checklist explicit + implicit, slice order, per-slice definition of
+done, Dart contracts) and `docs/DECISIONS.md` (D1–D11) written in plan mode; the four required
+ambiguities settled with the human at Human Gate 1: top-3 vs pagination (D1), invite position
+semantics (D2), search state machine (D3), error taxonomy incl. 429 (D4).
+
+Six further decisions surfaced from reading the real fixtures rather than the spec — the load-
+bearing one is **D5**: coin icons are a mix of `.svg` (BTC, ETH, USDT, USDC, XRP) and `.png`
+(BNB, SOL, TRX, HYPE, DOGE), and `cached_network_image` cannot decode SVG, so half of every page
+would have rendered broken without `flutter_svg`.
+
+Commit `58a95a7` also captured the API fixtures used from slice 2 onward.
+
+---
+
+## Slice 1 — Scaffold · 13:02 · ahead
+
+**Shipped.** `flutter create` (android + ios only), dependencies resolved against Flutter 3.44.5
+/ Dart 3.12.2, `very_good_analysis` at zero issues, l10n wired from the first slice rather than
+retrofitted, `.gitignore` covering `.env*` / `*.keystore` / `key.properties`, app shell
+(`App`, `theme.dart`, `bloc_observer.dart`, a 9-line `main.dart`), README stub.
+
+Resolved versions: `flutter_bloc 9.1.1` · `bloc_concurrency 0.3.0` · `stream_transform 2.1.1` ·
+`dio 5.11.0` · `equatable 2.1.0` · `intl 0.20.2` · `flutter_svg 2.3.0` ·
+`cached_network_image 3.4.1` · `share_plus 13.3.0` · `url_launcher 6.3.2` · dev:
+`bloc_test 10.0.0` · `mocktail 1.0.5` · `very_good_analysis 10.3.0`.
+
+**Verified.** `flutter analyze` 0 · 1 test green (boots `App`, asserts the localized placeholder
+renders) · format clean · `flutter build ios --debug --simulator` succeeded and the app was
+installed and launched on the iPhone 17 simulator — both visible strings came from ARB.
+
+**Deviations and judgement calls.**
+- One lint disabled: `public_member_api_docs` — this is an application, not a published package.
+- `intl` constrained to `^0.20.2`; `^0.20.3` does not resolve against `flutter_localizations`.
+- CI's format step changed to `dart format … $(git ls-files '*.dart')`. Generated
+  `app_localizations*.dart` land in `lib/l10n/` (synthetic packages are gone in this SDK) and are
+  gitignored, so a repo-wide format check would have failed on a fresh CI checkout. Regeneration
+  from a clean clone was verified.
+- `required-resource-attributes: true` in `l10n.yaml`: an ARB entry without `@description` now
+  fails generation, enforcing l10n discipline mechanically instead of by review.
+
+---
+
+## Slice 2 — Data layer + formatters · 13:19 · ahead
+
+**Shipped.** `core/network/` (sealed `Failure` + `failure_mapper` implementing D4,
+`AuthInterceptor`, `buildDioClient()` with 10s connect/receive timeouts and a debug-only log
+interceptor that redacts the token), `core/utils/` formatters (D6, D7, D9 + `hexToColor` and
+shared tolerant JSON helpers), `Coin` / `CoinDetail` entities, the abstract `CoinRepository`,
+both DTOs, the remote data source and the repository implementation. Five failure messages added
+to the ARB (consumed in slice 3).
+
+**Tests: 97 added, 98 total, all green.** failure_mapper 13 · repository with mocktail-stubbed
+dio 15 · json_parsing 12 · marketCap 11 · coin_dto 9 · auth_interceptor/dio_client 8 ·
+coin_detail_dto 8 · hexColor 8 · price 7 · change 6. No network in `flutter test`.
+
+marketCap boundary table, the trap from `project-gotchas` #3 — asserted, actual == expected:
+
+| input | output |
+|---|---|
+| `1_000_000` | `$1.00 million` |
+| `999_994_000_000` | `$999.99 billion` |
+| `999_995_000_000` | **`$1.00 trillion`** — not `$1000.00 billion` |
+| `999_995_000` | `$1.00 billion` |
+| `999999.999` | `$1.00 million` |
+| `1_000_000_000_000` | `$1.00 trillion` |
+| `12345.67` | `$12,345.67` (no suffix) |
+| `null` / non-numeric | `—` |
+| `-2_500_000_000` | `-$2.50 billion` |
+
+Mechanism: round to 2dp first, then promote if the rounded mantissa reaches 1000.
+
+**Fixtures.** Captured `coins_search.json` (`status: success`, 28 coins) — it earned its keep
+immediately: two coins carry `color: null` (absent from the browse fixture) and BTT's price
+arrives as `"2.63134453917e-7"`, exponent notation inside a string. Both are now covered.
+Hand-authored `coin_detail_nulls.json` for the null-everywhere path.
+
+**New decision — D12, pending human confirmation.** D4 assumed a missing key would return
+401/403. Measured against the live API it does not: no header at all → HTTP 200 with real data
+until the anonymous quota trips, then 429; empty header → 429; invalid key → 401. A reviewer who
+forgets `--dart-define` would get an intermittently-working app reporting "Too many requests".
+`AuthInterceptor` now rejects locally with `ClientFailure` before any network call, and the
+`errorApiKey` message names the exact flag.
+
+**Deviations.** `_toDouble` could not stay private (shared across two features' DTOs) and lives
+as `toDoubleOrNull` in `core/utils/json_parsing.dart`. `prefer_initializing_formals` under
+`very_good_analysis` forbids the `: _dio = dio` idiom, so the data source and repository expose
+`final Dio dio` / `final CoinRemoteDataSource remoteDataSource`. `formatChange(-2.005)` renders
+`-2.00%` because the double is really `-2.00499…`; correct behaviour, test expectation adjusted
+to `-2.016 → -2.02%`.
+
+**Not device-verifiable** — no UI in this slice. First `run-verify-device` pass is slice 3.
+
+---
+
+## Slice 3 — Coin list, infinite scroll, loading/error states · 14:10 · ahead
+
+Assignment tasks **1** and **3**.
+
+**Shipped.** `CoinListBloc` with its full future state shape (`mode` defaults to `browse`,
+`query` and `topCoins` present but unused until slices 5 and 6, so those slices extend rather
+than rewrite). `droppable()` on next-page, `restartable()` on started/retried. Composition root
+wired in `app.dart` (`RepositoryProvider` → `CoinRepositoryImpl` → `buildDioClient()`).
+`CoinListPage` + `CoinRow` + `ChangeBadge`; `core/widgets/` gained `CoinIcon`, `LoadingIndicator`
+/ `BottomLoadingIndicator`, `ErrorRetryView`, `MaxContentWidth`; `core/utils/failure_message.dart`
+maps failures to localized text in the presentation layer.
+
+`copyWith` carries explicit `clearFailure` / `clearNextPageFailure` flags, because
+`copyWith(failure: null)` cannot express removal — a classic Bloc state bug avoided by design.
+
+**Tests: 23 added, 121 total, all green.** 15 in the Bloc file, asserting full state sequences
+against a mocktail-mocked repository — including `counts the top-three coins in the offset so no
+coin is fetched twice` (pre-wiring D1 for slice 6), `fetches once only when the scroll listener
+fires twice in a row` (proves `droppable`), `emits nothing and calls nobody once the end of the
+list is reached`, and next-page failure keeping loaded coins while reporting at the bottom. Plus
+7 failure-message tests and 1 change-formatter boundary. No widget tests added — the three
+allowed ones belong to slices 4 and 5.
+
+**Device pass (iPhone 17 simulator, live API).** Screenshots in `docs/screenshots/`.
+- Both icon paths render: SVG (BTC, ETH, USDT, XRP) and PNG (BNB, SOL, TRX, HYPE, DOGE).
+- Infinite scroll fetched offsets 20/30/40 exactly once each under a real scroll listener.
+- Bottom spinner visibly distinct from the full-screen loader.
+- Error → **Try again** → recovery confirmed end to end by pointing the base URL at a dead port,
+  then standing up a local stub. `dio_client.dart` was reverted afterwards and is unmodified.
+- Landscape at 874pt: content capped at 640 and centred. Text scale 1.3: no overflow.
+
+**Three defects found by running it, fixed in `c55a305`** — none of which the unit tests would
+have caught: prices truncating to `$63…`; infinite scroll unable to start when 10 rows do not
+fill the viewport; and `formatChange` pairing a green up arrow with `-0.00%`. The last is real
+Coinranking behaviour, not hypothetical — an unmoved coin arrives as the string `"-0.00"`, which
+parses to IEEE **negative zero**, and `-0.0 < 0` is false, so the arrow pointed up beside a minus
+sign. The formatter now collapses both zeros, so USDC reads `+0.00%`.
+
+**Known limitation — USDC renders as a solid black circle.** Its SVG styles fills through a CSS
+`<style>` block; `vector_graphics_compiler` (1.2.6 and 1.3.0) logs `unhandled element <style/>`
+and drops it, so class-based fills collapse to black. No `flutter_svg` option fixes this — it
+would need CSS pre-processing over the fetched bytes. Affects 1 coin in 10 on page 1. Documented
+rather than hacked around; revisit only if slice 8 or 9 has spare time.
+
+**Deviations and judgement calls.**
+- All six failure types get their own localized message (an exhaustive `switch`), rather than
+  only rate-limit and missing-key. This keeps the three other ARB strings live instead of dead.
+- `coinListTitle` and `placeholderMessage` removed from the ARB: the design has no app bar and
+  the placeholder page is gone.
+- Theme seed changed to `#6750A4`. The designs' surface is `#FEF7FF` and their "Try again" is
+  `#6750A4` — that is the Material 3 baseline scheme, not the blue slice 1 assumed.
+- **Coin icons are deliberately not clipped to circles.** Coinranking's artwork carries its own
+  shape (SOL and wstETH are rounded squares, ETH is a diamond) and the design preserves it;
+  `ClipOval` would shave their corners.
+- The change pill is ~16pt wider than the design's because it contains the arrow — that is D6,
+  chosen to satisfy task 1's explicit "red down arrow / green up arrow" wording.
