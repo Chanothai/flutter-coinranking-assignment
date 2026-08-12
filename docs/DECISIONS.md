@@ -181,7 +181,9 @@ but no task requires a chart).
 
 ---
 
-## D12 — A missing API key fails fast as `ClientFailure` (slice 2, pending human confirmation)
+## D12 — A missing API key fails fast as `ClientFailure`
+
+*Raised during slice 2 from measured API behaviour; **confirmed by the human 2026-08-12**.*
 
 **Reality check.** D4 assumed a key-less request would come back as 401/403. Measured against
 the live API during slice 2, it does not:

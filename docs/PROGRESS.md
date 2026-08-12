@@ -113,7 +113,7 @@ immediately: two coins carry `color: null` (absent from the browse fixture) and 
 arrives as `"2.63134453917e-7"`, exponent notation inside a string. Both are now covered.
 Hand-authored `coin_detail_nulls.json` for the null-everywhere path.
 
-**New decision — D12, pending human confirmation.** D4 assumed a missing key would return
+**New decision — D12, confirmed by the human at 15:00.** D4 assumed a missing key would return
 401/403. Measured against the live API it does not: no header at all → HTTP 200 with real data
 until the anonymous quota trips, then 429; empty header → 429; invalid key → 401. A reviewer who
 forgets `--dart-define` would get an intermittently-working app reporting "Too many requests".
