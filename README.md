@@ -290,8 +290,9 @@ build, and certificate pinning if the key ever became user-specific.
 ## Verified on device
 
 Everything below was exercised by hand against the live API on an **iPhone 17 simulator
-(iOS 26.5, 402×874)** and an **iPad Pro 11" simulator (834×1194)**, with the request log
-watched throughout. No `RenderFlex` overflow and no exception was logged in any session.
+(iOS 26.5, 402×874)**, an **iPad Pro 11" simulator (834×1194)**, and an **Android emulator
+(API 31) running a `--release` build**, with the request log watched throughout. No
+`RenderFlex` overflow and no exception was logged in any session.
 
 - Pagination fetched `offset=0,10,20,30,40` **once each**; no duplicate rows.
 - Typing `b`,`i`,`t` produced **exactly one** request, `?limit=10&offset=0&search=bit`,
@@ -308,6 +309,24 @@ watched throughout. No `RenderFlex` overflow and no exception was logged in any 
 - Tablet, both orientations: content capped at 640pt and centred rather than stretched; the
   detail sheet is width-constrained and centred; the share sheet is a popover anchored to the
   tapped row. Nothing clipped at the largest iOS text size (~1.35×, above the 1.3 target).
+
+**Android, release build.** `flutter build apk --release` installed on an API 31 emulator and
+launched — not a debug run, because the thing most worth proving on Android only fails in
+release. Flutter's project template declares `INTERNET` in the *debug and profile* manifests
+only, so a release build of an entirely network-backed app would fail every request while debug
+worked perfectly; the permission is now declared in `src/main` as well. The release APK loads
+live data, so the fix is confirmed rather than assumed. The Top-3 section shows ranks 1–3, the
+list starts at rank 4, and the invite row lands at **row 5** in the ranking and again at **row 5
+of the `bit` results** with the section correctly hidden.
+
+| Android release — ranking | Android release — search |
+|---|---|
+| ![](docs/screenshots/09-android-release-list.png) | ![](docs/screenshots/09-android-release-search.png) |
+
+The APK is signed with the debug key: `android/app/build.gradle.kts` still uses the template's
+`signingConfig = signingConfigs.getByName("debug")`. Shipping for real would need a release
+keystore, which deliberately does not exist in this repo — no keystore, `key.properties`, or
+`.env` file is ever created or committed.
 
 ---
 

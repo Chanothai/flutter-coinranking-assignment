@@ -763,4 +763,35 @@ One claim in the brief was checked rather than repeated: `sqflite` is **not** pu
 --set-exit-if-changed` over all 68 tracked Dart files **clean** · `flutter build ios --debug
 --simulator` **succeeds**.
 
+### Addendum — Android release build verified (21:40)
+
+Slice 9 closed with Android listed as the one untested platform: the missing-`INTERNET`
+permission fix was correct by construction but unproven, and every device run all day had been
+a debug build. Closed at the human's request.
+
+`flutter build apk --release --dart-define=COINRANKING_API_KEY=…` produced a 53.8 MB APK
+(all ABIs; `--split-per-abi` would cut it, but no task calls for distribution). Installed on an
+API 31 emulator and launched via `am start`.
+
+**The permission fix is confirmed, not assumed: the release APK loads live data.** That is the
+whole point of testing this in release — Flutter's template declares `INTERNET` only in the
+debug and profile manifests, so this exact build is the one that would have failed before the
+fix. Verified on screen against live data:
+
+- Top-3 renders BTC/ETH/USDT; the main list starts at **BNB, rank 4** (D1).
+- The invite row is at **row 5** of the ranking (BNB, USDC, XRP, SOL, invite) — D2 holding on a
+  second platform.
+- Search `bit` returns results with the Top-3 section **hidden** and the invite again at
+  **row 5** of the results (task 7's "also appear in search results"), clear button present.
+- Market-cap suffixes, signed change pills with arrows, and tree-shaken Material icons all
+  survive release compilation.
+- `logcat` shows no `AndroidRuntime`/`FATAL` entries; the only app lines are Impeller
+  initialising the OpenGLES backend.
+- USDC still renders black — the limitation is upstream and platform-independent, as expected.
+
+Screenshots: `docs/screenshots/09-android-release-list.png`, `09-android-release-search.png`.
+
+The APK is debug-signed (`signingConfig = signingConfigs.getByName("debug")`, unchanged from
+the template). A real release needs a keystore, which deliberately does not exist in this repo.
+
 **Stop here — Human Gate 2.** Nothing is pushed.
