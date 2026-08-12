@@ -174,10 +174,16 @@ wrapper. Repository tests assert the thrown type; Bloc tests stub `thenThrow`.
 
 ## D11 — Scope boundaries (recorded so absences read as choices, not omissions)
 
-Not built, deliberately: golden tests (1-day mode forbids them), widget tests beyond the
-required three (budget spent on unit and Bloc tests instead — see `test-quality`), web and
-desktop targets, offline caching, and any use of the `/history` endpoint (a fixture exists,
-but no task requires a chart).
+Not built, deliberately: golden tests (1-day mode forbids them), UI-behaviour widget tests
+beyond the required three — detail "No description", detail hides "Read more", error retry
+reaches the Bloc — with the budget spent on unit and Bloc tests instead (see `test-quality`),
+web and desktop targets, offline caching, and any use of the `/history` endpoint (a fixture
+exists, but no task requires a chart).
+
+The one `testWidgets` outside that budget is `test/widget_test.dart`, and it is not a UI test:
+it pumps `App` to prove the hand-wired composition root resolves end to end (Dio → data source
+→ repository → Bloc → page) and requests the first page. Nothing else covers the wiring, and
+it opens no socket — without `--dart-define` the interceptor rejects the request locally (D12).
 
 ---
 

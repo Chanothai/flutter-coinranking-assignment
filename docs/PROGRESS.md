@@ -27,7 +27,7 @@ Never l10n, never tests for shipped code.
 | 5 | Search: debounce, pagination, empty, clear (task 5) | ✅ Done | `e8ad6b2` `0a4a5d9` | **165** (+17) | 0 issues | 16:00 | ahead |
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ✅ Done | `a3914b2` `0690c55` | **185** (+20) | 0 issues | 16:35 | ahead |
 | 7 | l10n sweep (task 8) | ✅ Done | `ec165be` `b47e76a` | **186** (+1) | 0 issues | 16:47 | ahead |
-| 8 | code-critic review, single pass | ⬜ Pending | | | | | |
+| 8 | code-critic review, single pass + fixes | ✅ Done | `8ab528e` `5c30be3` + this doc commit | **190** (+4) | 0 issues | 17:25 | ahead |
 | 9 | README, screenshots, device pass, security scan | ⬜ Pending | | | | | |
 
 Out-of-band (not slices): `d64f6a2` architecture diagrams + Bloc justification (D13),
@@ -540,3 +540,90 @@ README rather than acted on.
 is byte-identical to what slices 3 and 4 were verified with; the unit table proves that. Flagged
 for the slice 9 device pass anyway: glance at a list row and the detail sheet's `Market Cap:`
 line to confirm the suffix still reads `$2.46 trillion`.
+
+---
+
+## Slice 8 — code-critic pass + fixes · 17:25 · ahead
+
+One review pass over the whole tree, fresh context, no second pass by design. **Verdict:
+FIX-REQUIRED** — one blocking bug, three should-fix items, one nice-to-have. All five are
+resolved or explicitly deferred below.
+
+**B1 (blocking) — clearing the search mid-request overwrote the ranking.** `restartable()` is
+registered per event *type*, so `CoinListSearchCleared` never cancelled the in-flight
+`CoinListSearchQueryChanged` handler; they are different `on<>` registrations. Tapping the X
+while the search spinner showed restored the ranking and then let the late search response
+repaint it — in **browse** mode, so the search hits landed in the **Top-3 section**, the field
+was empty and refresh was re-enabled. Tasks 5 and 6 broken at once, in a window of a few hundred
+milliseconds that a user hits by doing nothing unusual.
+
+`_onNextPageRequested` had had the guard since slice 5; `_fetchFirstPage` had not. It now
+captures `(mode, query)` before awaiting and drops the answer on **both** the success and the
+failure path if the list moved on. Checked caller by caller: started / refreshed capture
+`(browse, '')`, a retry captures whichever list failed, the search captures `(search, query)`,
+and the clear's own reload captures `(browse, '')` — every caller emits the list it is fetching
+for *before* calling, so the capture is the request's own identity, never a later one's.
+
+The existing "cancelled inside the debounce window" row is why this shipped: it covers the query
+that never left the debouncer, which the empty query superseding it already handled. Two rows
+added for the case that bites, both **verified to fail without the fix** (`Actual` showed the
+ranking repainted with `SRCH*` coins, and the failure path showed the error over a restored
+list):
+
+| New row | What it pins |
+|---|---|
+| `stays on the ranking when the search request is already in flight as the clear arrives` | the response lands **300 ms after the clear**, inside the only window that matters, and is discarded |
+| `keeps the restored ranking when the abandoned search fails after the clear` | the same race on the failure path: no error view over a perfectly good ranking |
+
+The 300 ms is load-bearing and commented as such: the empty query the field also sends travels
+down the debounced pipeline, and when *it* arrives a second later `restartable()` does cancel the
+search handler. A test that waited longer would prove nothing. Slice 5's write-up above was
+reworded — it claimed abandoned queries could not fire at all, which was only ever true inside
+the debounce window.
+
+**S2 — one malformed coin ended the list for good.** The data source drops an entry that is not
+a coin object (so one piece of junk cannot fail a page), and the Bloc read end-of-data off the
+**parsed** length: a full page of ten with one unusable entry looked like the last page, and
+pagination stopped silently and permanently — no error, no spinner. D1 says that signal comes
+from the response.
+
+Fixed by returning the raw count, not by keeping the junk: `getCoins` now returns a `CoinPage`
+(`coins` + `receivedCount`), the data source reports how many entries the API sent alongside the
+DTOs it could read, and `_isLastPage` compares `receivedCount` with the page size. The
+alternative — parsing every entry defensively into a placeholder `Coin` — would put a nameless,
+priceless, *tappable* row in the ranking whose detail request would 404. Dropping the entry was
+always right; only the count was wrong. `PLAN.md`'s slot-0 sketch of the contract
+(`Future<List<Coin>> getCoins(...)`) is superseded here rather than edited, since the plan
+records what was planned.
+
+**S3 — `CoinDetailBloc` had B1's mistake.** Two `restartable()` registrations, one per event
+type, so a retry could not cancel a slow first request. Harmless today (same uuid, same payload)
+but slice 4's write-up sells a `restartable()` proof, so the code was made to match the claim:
+one handler over the sealed `CoinDetailEvent`. Its test turned out not to prove the claim either
+— the losing answer's attempt number was read *after* the await, so both requests reported the
+same value and the row passed whichever answer landed last. Read before the await, it fails on
+the old registration and passes on the new one.
+
+**S6 — D11 said "no widget tests beyond the required three" while four existed.** The fourth is
+`test/widget_test.dart`, a composition-root smoke test, not a UI test; D11 now says so and says
+why it is worth keeping (nothing else covers the hand-wired graph). **S7** — eight broken image
+links in `docs/ASSIGNMENT.md`: the files live in `docs/assignment_assets/`. Paths fixed, nothing
+else in that file touched.
+
+**Deliberately not done.**
+- The nice-to-have latch around `_fillViewport`'s `addPostFrameCallback`. It is correctly
+  bounded already (the Bloc no-ops, and a no-op emits no state, so nothing loops); the cost is
+  an event per frame in a few states. Any change here invalidates the tablet/landscape
+  fill-viewport behaviour verified on device in slice 3, and would have to be re-verified in
+  slice 9 for a saving no user can perceive. Recorded, not silently skipped.
+- Out of scope by instruction, unchanged: the USDC black-circle SVG (slice 9 captions it), icon
+  caching asymmetry, the ≥1000-trillion market-cap promotion, the negative-price sub-cent path.
+
+**Tests: 4 added, 190 total, all green. `flutter analyze` 0 issues. Format clean.** Two of the
+four are B1's, one pins `receivedCount` at the repository boundary (nine coins out of a
+ten-entry page), one pins `hasReachedEnd: false` for that page at the Bloc.
+
+**Nothing new to see on device.** Every fix is a race or an arithmetic correction, none of it
+repaints anything by itself. Worth a glance during the slice 9 pass: type a query, tap the X
+while its spinner is up, and confirm the ranking stays the ranking with ranks 1–3 in the Top-3
+section.

@@ -49,7 +49,7 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Support infinite scroll (fetch next 10 when reaching bottom).
 - No need for a “Load more” button.
 
-![](assets/01-1.png)
+![](assignment_assets/01-1.png)
 
 ### 2. Coin Details
 
@@ -65,7 +65,7 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Show “Read more” button if website exists, otherwise hide it.
 - Show “No description” when description is missing.
 
-![](assets/02-1.png)
+![](assignment_assets/02-1.png)
 
 ### 3. Loading & Error States
 
@@ -74,17 +74,17 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Show error UI with retry button if request fails.
 - Retry should reload the failed request.
 
-![](assets/03-1.png)
-![](assets/03-2.png)
+![](assignment_assets/03-1.png)
+![](assignment_assets/03-2.png)
 
-![](assets/03-3.png)
-![](assets/03-4.png)
+![](assignment_assets/03-3.png)
+![](assignment_assets/03-4.png)
 
 ### 4. Pull to Refresh
 
 - Pull down to reload all coin data.
 
-![](assets/04-1.png)
+![](assignment_assets/04-1.png)
 
 ### 5. Search Coins
 
@@ -97,8 +97,8 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Support pagination in search results.
 - Keep search bar fixed at the top.
 
-![](assets/05-1.png)
-![](assets/05-2.png)
+![](assignment_assets/05-1.png)
+![](assignment_assets/05-2.png)
 
 ### 6. Top 3 Coins Section
 
@@ -106,7 +106,7 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Exclude them from the main list.
 - Hide this section when searching; show it again when search is cleared.
 
-![](assets/06-1.png)
+![](assignment_assets/06-1.png)
 
 ### 7. Invite Friends
 
@@ -114,7 +114,7 @@ Your performance will be assessed based on **which tasks are done and how well t
 - Tapping opens share sheet with URL: https://www.7solutions.co.th/jobs
 - This item should also appear in search results.
 
-![](assets/07-1.png)
+![](assignment_assets/07-1.png)
 
 ### 8. Internationalization
 
