@@ -24,7 +24,7 @@ Never l10n, never tests for shipped code.
 | 2 | DTOs, repository, network, formatters | ✅ Done | `b157264` `15d2ee1` | **98** (+97) | 0 issues | 13:19 | ahead |
 | 3 | Coin list, infinite scroll, loading/error/retry (tasks 1, 3) | ✅ Done | `c413c40` `6fcd6d9` `c55a305` | **121** (+23) | 0 issues | 14:10 | ahead |
 | 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ✅ Done | `e458f9c` `2eb6fed` | **148** (+27) | 0 issues | 14:45 | ahead |
-| 5 | Search: debounce, pagination, empty, clear (task 5) | ⬜ Pending | | | | | |
+| 5 | Search: debounce, pagination, empty, clear (task 5) | ✅ Done | `e8ad6b2` `0a4a5d9` | **165** (+17) | 0 issues | 16:00 | ahead |
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ⬜ Pending | | | | | |
 | 7 | l10n sweep (task 8) | ⬜ Pending | | | | | |
 | 8 | code-critic review, single pass | ⬜ Pending | | | | | |
@@ -267,3 +267,102 @@ and `04-pull-to-refresh.png`.
 - `ChangeBadge` is imported across features (`coin_list/presentation/widgets` → the sheet) rather
   than duplicated or moved: presentation-to-presentation reuse breaks no layer rule, and moving it
   would have churned slice 3's files for no behavioural gain.
+
+---
+
+## Slice 5 — Search · 16:00 · ahead
+
+Assignment task **5**.
+
+**Shipped.** Search as a *mode* of `CoinListBloc` (D3), not a second Bloc — the two events
+(`CoinListSearchQueryChanged`, `CoinListSearchCleared`) join the existing pipeline, so
+pagination, error handling, retry and slice 6's invite composition are shared rather than
+duplicated. The transformer is the whole of task 5's debounce requirement:
+
+```dart
+EventTransformer<E> debounceRestartable<E>(Duration duration) {
+  return (events, mapper) => restartable<E>()(events.debounce(duration), mapper);
+}
+```
+
+`.debounce` collapses the burst of keystrokes; `restartable()` abandons a request a newer query
+has superseded. No `Timer` exists anywhere in the widget layer. `CoinSearchField` is a *sibling*
+of the list, not a header inside it, which is what makes it fixed; it reports keystrokes through
+`onChanged` (a controller listener would also fire on cursor moves and cost a request per tap
+into the field). `EmptyView` renders "No coins found" for a search that matched nothing — a
+distinct state, with no Try again, because retrying the same query returns the same nothing.
+`RefreshIndicator` gets a `notificationPredicate` that refuses the notification in search mode,
+so the indicator never engages at all; the Bloc keeps its own guard as well. The list jumps back
+to the top whenever the mode or query changes.
+
+Two behaviours were designed rather than discovered, and both are tested:
+
+- **Clearing restores the browse list from a snapshot** taken on the way into search mode. No
+  request, no spinner, and the rate-limited free tier is spared a call per abandoned search. If
+  there is nothing worth restoring (the ranking never loaded, or it had failed) the first page
+  is fetched instead.
+- **An abandoned query cannot fire after the field is emptied.** The empty query travels down
+  the debounced pipeline too, purely so it *supersedes* whatever is waiting there; the immediate
+  return to browse is the separate, undebounced `CoinListSearchCleared`. Without this, typing
+  "bit" and clearing 300 ms later flips the list back to search results a second afterwards.
+
+**Tests: 17 added, 165 total, all green.** 16 Bloc rows plus the third and final allowed widget
+test. The debounce rows drive a `FakeAsync` clock (`fake_async` added as a dev dependency)
+instead of sleeping — `blocTest`'s `wait:` is a real `Future.delayed`, which `test-quality`
+rule 3 rejects for timing assertions. A `_SeededCoinListBloc` subclass provides what `blocTest`'s
+`seed:` gives, since these tests cannot use `blocTest` at all.
+
+| Group | Rows |
+|---|---|
+| debounce | one request for the last of three keystrokes (and none at 900 ms) · the window restarts on every keystroke · the query is trimmed · a whitespace-only query is ignored |
+| results | replaces the list in search mode · drops the Top-3 section · empty results are a success, not a failure · a superseded search never reaches the screen · **retry replays the search, not the ranking** · refresh ignored |
+| pagination | next page carries the same query at offset 10 · **a browse page landing after a search has taken over is discarded** |
+| clearing | ranking restored immediately and without a request · a query still inside its window is cancelled by a clear · the ranking is loaded when there is no snapshot · clearing while browsing does nothing |
+
+Required widget test **3 of 3** (budget now exhausted): tapping *Try again* is asserted against a
+Bloc that records its events — `CoinListRetried` arrives, the failed request is re-issued, the
+error view goes and the coin appears.
+
+Mutation-checked rather than assumed: replacing the transformer with a bare `restartable()`
+fails 3 rows; deleting the stale-response guard fails the race row.
+
+**Device pass (iPhone 17 simulator, live API).** Screenshots `docs/screenshots/05-search-results.png`
+and `05-search-empty.png`.
+
+- Typing `b`,`i`,`t` 240 ms apart produced **exactly one** request,
+  `?limit=10&offset=0&search=bit`, measured **1.075 s after the last keystroke** — not one per
+  character. (An earlier accidental run in a Thai keyboard layout typed three characters and also
+  produced exactly one request, which is the same proof from a different angle.)
+- Pagination inside results: `offset=10&search=bit` fired to fill the viewport, `offset=20&search=bit`
+  on scroll, with the search field staying fixed while the rows moved under it.
+- Pull-to-refresh while searching: a full over-drag produced **no indicator and no request**. The
+  same gesture after clearing produced the indicator and `offset=0` — so the disabling is real and
+  task 4 still works.
+- Clear button: field emptied, ranking back on screen, **zero requests** — the snapshot restore.
+- Typing "bit" and clearing 350 ms later: no `search=bit` request ever fired.
+- Nonsense query (`zzzz`): "No coins found", not the error view.
+- Sub-cent prices from real search results render correctly (BTT at `$0.00000026`), which is D9
+  meeting live data for the first time.
+
+**Slice 4's one unverified claim is now closed.** DX (DxChain Token) is unreachable —
+Coinranking's `?search=` returns nothing for `DX`, `Dx`, `DxChain` or `dxchain`, and rank 1512
+is now a different coin, so DX appears to have been dropped from the searchable set entirely.
+Scanning ranks 1500–1540 through the detail endpoint found three coins with `websiteUrl: null`,
+of which **NRG (Energi)** is searchable by both symbol and name. Searching `nrg` in the app and
+opening it rendered the description and **no "Read more"** — `docs/screenshots/02-detail-no-website.png`.
+The null-website fallback now rests on live data, not only on widget test 2.
+
+**Deviations and judgement calls.**
+- The empty state is scoped to search mode. A browse list that came back empty still renders the
+  (empty) refreshable list rather than "No coins found", so pull-to-refresh remains available in
+  the only state that could recover from it.
+- `fake_async` is a new dev dependency. It was already in the lockfile transitively via
+  `flutter_test`; declaring it satisfies `depend_on_referenced_packages`.
+- **`await bloc.close()` deadlocks inside `testWidgets`** and cost ~20 minutes to diagnose: the
+  binding only flushes microtasks while frames are pumped, so awaiting a microtask-completing
+  future with no pump after it hangs the test for the full 10-minute `pumpAndSettle` timeout.
+  The widget test lets `BlocProvider(create:)` own the lifecycle instead, exactly as the slice 4
+  detail tests do; a comment in the test records the trap.
+- Re-searching a query identical to the current one is allowed to refetch. Guarding it would save
+  a request in a case a user cannot easily produce (the field must return to the same string), and
+  the guard would have to reason about in-flight state to stay correct.
