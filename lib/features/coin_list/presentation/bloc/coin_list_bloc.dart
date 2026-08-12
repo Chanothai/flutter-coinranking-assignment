@@ -227,13 +227,29 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
   /// Requests page 1 for whatever the state currently describes and reports
   /// the outcome. The caller has already emitted the right kind of spinner.
   Future<void> _fetchFirstPage(Emitter<CoinListState> emit) async {
+    // Captured *before* awaiting, for the same reason as in
+    // [_onNextPageRequested] (D3, gotcha #7): `restartable()` is registered per
+    // event *type*, so it only cancels a handler that a newer event of the
+    // same type superseded. Nothing cancels an in-flight search when the user
+    // empties the field, because the clear is a different event — and without
+    // this guard its response would land on top of the restored ranking and be
+    // rendered as browse, Top-3 included. Every caller has already emitted the
+    // list it is fetching for, so reading the state here is reading its own
+    // request: started / refreshed capture (browse, ''), a retry captures
+    // whichever mode failed, the search capture (search, query), and the
+    // clear's own reload captures (browse, '').
+    final mode = state.mode;
+    final query = state.query;
+
     try {
       final page = await repository.getCoins(offset: 0, search: _search);
+      if (_isStale(mode, query)) return;
       // Task 6: in the ranking, the first three coins are the Top-3 section and
       // leave the main list (D1). Search results have no ranking to take a top
-      // three from, so they are never split (D3) — which is also why the split
-      // reads the mode from the state instead of taking the caller's word.
-      final split = state.mode == CoinListMode.browse
+      // three from, so they are never split (D3) — and the mode used is the one
+      // this request was issued for, not the caller's word for it. Past the
+      // guard above the two are the same, which is exactly the point.
+      final split = mode == CoinListMode.browse
           ? splitTopCoins(page)
           : (top: const <Coin>[], rest: page);
       emit(
@@ -253,6 +269,9 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
         ),
       );
     } on Failure catch (failure) {
+      // Same guard on the failure path: a search that failed after the user
+      // cleared the field must not put an error over the restored ranking.
+      if (_isStale(mode, query)) return;
       // A failed refresh reports like any other failed first page: the error
       // view with a Try again that replays it (task 3).
       emit(

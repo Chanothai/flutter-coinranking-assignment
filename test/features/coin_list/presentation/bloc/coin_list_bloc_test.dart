@@ -1000,6 +1000,98 @@ void main() {
         );
 
         searchTest(
+          'stays on the ranking when the search request is already in flight '
+          'as the clear arrives',
+          // The companion of the row above, and the one that actually bites:
+          // there the query never left the debounce window, here the request
+          // is out and the user taps the X while its spinner is showing.
+          // `restartable()` cannot help — it is registered per event *type*, so
+          // `CoinListSearchCleared` does not cancel the search handler — and
+          // without the staleness guard in `_fetchFirstPage` the late response
+          // repaints the restored ranking with search results, in browse mode,
+          // Top-3 included.
+          //
+          // The response has to land within a second of the clear for this to
+          // be about the guard at all: the empty query the field also sends
+          // travels down the debounced pipeline, and when *it* arrives a second
+          // later `restartable()` does cancel the search handler. That second
+          // is the whole window the user can hit, and it is where a real
+          // request answers.
+          (bloc, states, clock) {
+            stubCoins(pageOne);
+            stubSearch(
+              'bit',
+              results,
+              delay: const Duration(milliseconds: 500),
+            );
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+
+            searchFor(bloc, clock, 'bit');
+            clock.elapse(const Duration(milliseconds: 200));
+            expect(
+              bloc.state.status,
+              CoinListStatus.loading,
+              reason: 'the search request must genuinely be in flight',
+            );
+            states.clear();
+
+            clearSearch(bloc);
+            clock.flushMicrotasks();
+            expect(bloc.state, loadedRanking);
+
+            // The abandoned search answers 300 ms after the clear.
+            clock.elapse(const Duration(seconds: 5));
+
+            expect(states, [loadedRanking]);
+            expect(bloc.state, loadedRanking);
+            expect(bloc.state.mode, CoinListMode.browse);
+            expect(bloc.state.topCoins, topThree);
+            expect(
+              states.any((state) => state.coins.contains(results.first)),
+              isFalse,
+              reason: 'an abandoned search must not repaint the ranking',
+            );
+          },
+        );
+
+        searchTest(
+          'keeps the restored ranking when the abandoned search fails after '
+          'the clear',
+          // Same race, failure path: the error view would otherwise cover a
+          // ranking that is on screen and perfectly fine.
+          (bloc, states, clock) {
+            stubCoins(pageOne);
+            when(
+              () => repository.getCoins(
+                offset: any(named: 'offset'),
+                limit: any(named: 'limit'),
+                search: 'bit',
+              ),
+            ).thenAnswer((_) async {
+              await Future<void>.delayed(const Duration(milliseconds: 500));
+              throw const NetworkFailure();
+            });
+            bloc.add(const CoinListStarted());
+            clock.flushMicrotasks();
+
+            searchFor(bloc, clock, 'bit');
+            clock.elapse(const Duration(milliseconds: 200));
+            states.clear();
+
+            clearSearch(bloc);
+            clock
+              ..flushMicrotasks()
+              // The abandoned search fails 300 ms after the clear.
+              ..elapse(const Duration(seconds: 5));
+
+            expect(states, [loadedRanking]);
+            expect(bloc.state.status, CoinListStatus.success);
+            expect(bloc.state.failure, isNull);
+          },
+        );
+
+        searchTest(
           'loads the ranking when the search is cleared before the ranking '
           'ever loaded',
           (bloc, states, clock) {

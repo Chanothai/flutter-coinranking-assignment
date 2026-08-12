@@ -301,10 +301,13 @@ Two behaviours were designed rather than discovered, and both are tested:
   request, no spinner, and the rate-limited free tier is spared a call per abandoned search. If
   there is nothing worth restoring (the ranking never loaded, or it had failed) the first page
   is fetched instead.
-- **An abandoned query cannot fire after the field is emptied.** The empty query travels down
-  the debounced pipeline too, purely so it *supersedes* whatever is waiting there; the immediate
-  return to browse is the separate, undebounced `CoinListSearchCleared`. Without this, typing
-  "bit" and clearing 300 ms later flips the list back to search results a second afterwards.
+- **A query still waiting out its debounce cannot fire after the field is emptied.** The empty
+  query travels down the debounced pipeline too, purely so it *supersedes* whatever is waiting
+  there; the immediate return to browse is the separate, undebounced `CoinListSearchCleared`.
+  Without this, typing "bit" and clearing 300 ms later flips the list back to search results a
+  second afterwards. This covers the *waiting* query only — a request already **in flight** when
+  the clear arrives was still able to land on top of the restored ranking, which slice 8 fixed
+  (B1) with a staleness guard in `_fetchFirstPage` and two more rows in this group.
 
 **Tests: 17 added, 165 total, all green.** 16 Bloc rows plus the third and final allowed widget
 test. The debounce rows drive a `FakeAsync` clock (`fake_async` added as a dev dependency)
