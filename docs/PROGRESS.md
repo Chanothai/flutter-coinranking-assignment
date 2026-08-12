@@ -26,7 +26,7 @@ Never l10n, never tests for shipped code.
 | 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ✅ Done | `e458f9c` `2eb6fed` | **148** (+27) | 0 issues | 14:45 | ahead |
 | 5 | Search: debounce, pagination, empty, clear (task 5) | ✅ Done | `e8ad6b2` `0a4a5d9` | **165** (+17) | 0 issues | 16:00 | ahead |
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ✅ Done | `a3914b2` `0690c55` | **185** (+20) | 0 issues | 16:35 | ahead |
-| 7 | l10n sweep (task 8) | ⬜ Pending | | | | | |
+| 7 | l10n sweep (task 8) | ✅ Done | `ec165be` `b47e76a` | **186** (+1) | 0 issues | 16:47 | ahead |
 | 8 | code-critic review, single pass | ⬜ Pending | | | | | |
 | 9 | README, screenshots, device pass, security scan | ⬜ Pending | | | | | |
 
@@ -453,3 +453,87 @@ assertion that the section and the list together are exactly the ten coins the A
   points at the middle of the screen; it is ignored elsewhere.
 - Tablet width itself is still unverified on a real iPad simulator; the 640 cap was exercised in
   landscape only. Slice 9's full `run-verify-device` pass covers it.
+
+---
+
+## Slice 7 — l10n sweep · 16:47 · ahead
+
+Assignment task **8**. An audit, not a retrofit: l10n was wired in slice 1 and every slice put
+its strings in the ARB as it landed, so the job was to *prove* that and fix what slipped past.
+
+**One real hit, and it was the interesting one.** Every other user-visible string in `lib/` was
+already localized. The market-cap suffix was not: `formatMarketCap` built `$1.28 trillion` by
+interpolating an English noun around a formatted number, so **"million", "billion" and
+"trillion" had never reached the ARB** — words that sit on every row of the list (design
+`01-1.png`) and on the detail sheet. A grep for `Text('…')` would never have found them; they
+were in `core/utils/`, three lines from the `intl` pattern that made them look like formatting.
+
+They are now three ARB messages with a typed placeholder, and deliberately *whole* messages
+rather than a number plus a noun:
+
+```json
+"marketCapTrillion": "{amount} trillion",
+"placeholders": { "amount": { "type": "String", "example": "$2.46" } }
+```
+
+`formatMarketCap(l10n, value)` takes `AppLocalizations` for exactly the reason `failureMessage`
+does — a word on the screen is presentation, not arithmetic — and the D7 boundary/promotion
+table it is tested against did not change. The alternative, concatenating in the widget, cannot
+express a locale that puts the unit before the amount.
+
+**ARB after the pass: 21 messages, all referenced, all described.** Checked key by key against
+`lib/`: no orphans, so nothing was deleted; nothing was merged beyond the market-cap change.
+
+- `errorGenericTitle` → **`errorGeneric`**. It is the message above *Try again*, not a title —
+  the `Title` suffix was a leftover from a two-line error view that never shipped, and every
+  sibling key reads `error<Cause>`. `failure_message.dart` and its test moved with it.
+- Descriptions rewritten to say **when** the string appears (`required-resource-attributes`
+  enforces that a description exists, not that it is useful): "shown above the Try again button
+  when the API answers HTTP 429", not "the rate limit message". `appTitle`'s description no
+  longer claims an app bar the design does not have.
+- Reordered into groups — app · errors + retry · list · search · invite · detail — instead of
+  the order the slices happened to land in. ARB is strict JSON, so the grouping is positional
+  and carried by the descriptions; no comment syntax exists to label the sections.
+
+**Copy checked against the designs**, all four exact: "Something went wrong" and "Try again"
+(`03-3.png`), "No coins found" (`05-2.png`), "Invite Friends" / "Get bonus coins for each
+friend!" (`07-1.png`), plus "Search" (`05-1.png`) and "Price:" / "Market Cap:" / "Read more"
+(`02-1.png`). No developer-ese anywhere: the failure messages name a cause and an action, and
+the one that mentions `--dart-define=COINRANKING_API_KEY` does so on purpose (D12).
+
+**Deliberately left as literals**, each now documented in the code so it reads as a decision
+rather than a miss: the em dash (`kEmDash`) and the `%`, `$` and grouping patterns are number
+formatting, not prose; `' (${coin.symbol})'` and the space after a bold `Price:` are punctuation
+between two differently-styled `TextSpan`s, where the ARB message owns the colon and the
+translator owns the punctuation; and the non-UI strings — `kInviteShareUrl`, the `x-access-token`
+header name, `'/coins'`, `'success'`, the redacted dio log lines, the `bloc` `log` name and the
+`DioException` message behind `ClientFailure` — never reach a screen.
+
+**Mechanism verified rather than assumed.**
+- `flutter gen-l10n` runs clean.
+- Both generated files were **deleted** and a bare `flutter pub get` brought them back
+  (`generate: true`), so a reviewer cloning the repo — where they are gitignored — gets them.
+- Every import is `package:mobile_assignment/l10n/app_localizations.dart`; no relative path that
+  only resolves on this machine.
+- `AppLocalizations.localizationsDelegates` (which pulls in the three `Global*` delegates, so
+  framework strings like the refresh and text-selection labels are localized too) and
+  `supportedLocales` are both registered in `app.dart`, with `onGenerateTitle` for the app name.
+- `nullable-getter: false` holds: 12 `AppLocalizations.of(context)` call sites, not one `!`
+  or `?.` among them.
+
+**Tests: 1 added, 186 total, all green.** A round trip through the delegate asserting the three
+market-cap messages render `$12.35 million` / `$227.78 billion` / `$2.46 trillion`, so the ARB
+edit is covered and not merely the Dart. The 11 existing `formatMarketCap` rows were rewired to
+the new signature — expectations unchanged, which is the point. The widget-test budget stayed at
+three (`test-quality` rule 8).
+
+**No second locale, on purpose.** The assignment asks for English; a half-translated `app_th.arb`
+would be a liability, and the invite copy and error wording would need a real translator. The
+structure now makes adding one a file drop: no `Intl.message` calls, no string surgery around
+localized fragments, and the one message with runtime data is parameterized — noted for the
+README rather than acted on.
+
+**Not device-verifiable beyond a rerun.** The only rendered change is the market-cap text, which
+is byte-identical to what slices 3 and 4 were verified with; the unit table proves that. Flagged
+for the slice 9 device pass anyway: glance at a list row and the detail sheet's `Market Cap:`
+line to confirm the suffix still reads `$2.46 trillion`.
