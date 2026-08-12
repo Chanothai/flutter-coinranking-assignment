@@ -1,4 +1,48 @@
+import 'package:mobile_assignment/features/coin_detail/domain/entities/coin_detail.dart';
 import 'package:mobile_assignment/features/coin_list/domain/entities/coin.dart';
+
+/// A single coin, close to what the API returns for Bitcoin.
+///
+/// [iconUrl] is null by default: a widget test that renders a real URL would
+/// reach for the network, which `flutter_test` blocks, so the icon falls back
+/// to its placeholder instead.
+Coin buildCoin({
+  String uuid = 'Qwsogvtv82FCd',
+  String symbol = 'BTC',
+  String name = 'Bitcoin',
+  String? iconUrl,
+  String? color = '#f7931A',
+  double? price = 123405.98,
+  double? marketCap = 2.46e12,
+  double? change = -1.01,
+  int? rank = 1,
+}) {
+  return Coin(
+    uuid: uuid,
+    symbol: symbol,
+    name: name,
+    iconUrl: iconUrl,
+    color: color,
+    price: price,
+    marketCap: marketCap,
+    change: change,
+    rank: rank,
+  );
+}
+
+/// A detail payload whose two nullable fields (`project-gotchas` #2) are set
+/// explicitly by the caller, because they are what the detail tests are about.
+CoinDetail buildCoinDetail({
+  Coin? coin,
+  String? description = 'Bitcoin is a digital currency with a finite supply.',
+  String? websiteUrl = 'https://bitcoin.org',
+}) {
+  return CoinDetail(
+    coin: coin ?? buildCoin(),
+    description: description,
+    websiteUrl: websiteUrl,
+  );
+}
 
 /// Builds a deterministic page of coins for Bloc and composition tests.
 ///

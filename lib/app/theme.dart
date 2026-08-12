@@ -23,6 +23,14 @@ const Color kChangeDownColor = Color(0xFFEF5350);
 /// white text at the pill's font size.
 const Color kChangeOnColor = Color(0xFFFFFFFF);
 
+/// Colour of the "Read more" link on the detail sheet.
+///
+/// Sampled from design `02-1.png` (`#1D9AF3`). Deliberately outside the
+/// generated [ColorScheme]: the design's link is web-link blue, while the
+/// scheme's `primary` is the app's purple, and a link that matches the brand
+/// stops reading as a link.
+const Color kLinkColor = Color(0xFF1D9AF3);
+
 /// The single light theme used by the app.
 ThemeData buildAppTheme() {
   final colorScheme = ColorScheme.fromSeed(seedColor: _seedColor);
@@ -34,6 +42,12 @@ ThemeData buildAppTheme() {
       foregroundColor: colorScheme.onSurface,
       elevation: 0,
       centerTitle: false,
+    ),
+    // The detail sheet's drag handle is wider in design `02-1.png` than
+    // Material's 32×4 default; its background (`#F7F2FA`) already matches
+    // `surfaceContainerLow`, which is what a Material 3 sheet uses.
+    bottomSheetTheme: const BottomSheetThemeData(
+      dragHandleSize: Size(48, 4),
     ),
   );
 }

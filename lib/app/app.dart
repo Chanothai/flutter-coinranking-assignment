@@ -24,6 +24,8 @@ class App extends StatelessWidget {
         remoteDataSource: CoinRemoteDataSourceImpl(dio: buildDioClient()),
       ),
       child: MaterialApp(
+        // Off so the corner ribbon does not sit across the README screenshots.
+        debugShowCheckedModeBanner: false,
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
         theme: buildAppTheme(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,

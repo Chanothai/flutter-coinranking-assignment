@@ -46,6 +46,21 @@
     "description": "Empty state shown when a search query matches no coin."
   },
 
+  "errorCouldNotOpenLink": "Could not open the website.",
+  "@errorCouldNotOpenLink": {
+    "description": "Message shown when the device has no application able to open the coin's website."
+  },
+
+  "detailPriceLabel": "Price:",
+  "@detailPriceLabel": {
+    "description": "Label on the coin detail sheet, followed by the formatted price of the coin."
+  },
+
+  "detailMarketCapLabel": "Market Cap:",
+  "@detailMarketCapLabel": {
+    "description": "Label on the coin detail sheet, followed by the formatted market capitalisation of the coin."
+  },
+
   "noDescription": "No description",
   "@noDescription": {
     "description": "Fallback text on the coin detail sheet when the coin has no description."
