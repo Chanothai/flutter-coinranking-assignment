@@ -25,7 +25,7 @@ Never l10n, never tests for shipped code.
 | 3 | Coin list, infinite scroll, loading/error/retry (tasks 1, 3) | ✅ Done | `c413c40` `6fcd6d9` `c55a305` | **121** (+23) | 0 issues | 14:10 | ahead |
 | 4 | Detail sheet + pull-to-refresh (tasks 2, 4) | ✅ Done | `e458f9c` `2eb6fed` | **148** (+27) | 0 issues | 14:45 | ahead |
 | 5 | Search: debounce, pagination, empty, clear (task 5) | ✅ Done | `e8ad6b2` `0a4a5d9` | **165** (+17) | 0 issues | 16:00 | ahead |
-| 6 | Top-3 section + Invite Friends (tasks 6, 7) | ⬜ Pending | | | | | |
+| 6 | Top-3 section + Invite Friends (tasks 6, 7) | ✅ Done | `a3914b2` `0690c55` | **185** (+20) | 0 issues | 16:35 | ahead |
 | 7 | l10n sweep (task 8) | ⬜ Pending | | | | | |
 | 8 | code-critic review, single pass | ⬜ Pending | | | | | |
 | 9 | README, screenshots, device pass, security scan | ⬜ Pending | | | | | |
@@ -366,3 +366,90 @@ The null-website fallback now rests on live data, not only on widget test 2.
 - Re-searching a query identical to the current one is allowed to refetch. Guarding it would save
   a request in a case a user cannot easily produce (the field must return to the same string), and
   the guard would have to reason about in-flight state to stay correct.
+
+---
+
+## Slice 6 — Top-3 section + Invite Friends · 16:35 · ahead
+
+Assignment tasks **6** and **7** — the assignment's real design test, so the list's shape is
+decided by two pure functions in `coin_list/presentation/composition/` over a sealed `ListItem`,
+and `build()` only pattern-matches the answer.
+
+```dart
+({List<Coin> top, List<Coin> rest}) splitTopCoins(List<Coin> firstPage);  // D1
+List<ListItem> composeListItems(List<Coin> coins);                        // D2
+```
+
+**Shipped.** `splitTopCoins` runs on the first page in browse mode only: ranks 1–3 become
+`topCoins`, the other seven start the main list, and `hasReachedEnd` still comes from the raw
+response length because page 1 consumes ten coins while contributing seven. `composeListItems`
+walks the coins and claims 1-based rows **5, 10, 20, 40, 80, 160** for an `InviteListItem`, so
+coins shift down and the invite genuinely *is* that row. Because it takes only a `List<Coin>` —
+no mode, no flag — search results get their invites from the same code path, which is the whole
+of task 7's "also appear in search results". `TopThreeSection` (three cards: icon, symbol, price,
+change pill, each opening the detail sheet) and `InviteRow` (person-add icon, tinted background,
+title and subtitle in the accent colour, share sheet on tap) render them.
+
+The seams slices 3 and 5 pre-wired were used as-is: the offset math already counted `topCoins`,
+and the search handlers already emptied it. Nothing was re-plumbed.
+
+**Tests: 20 added, 185 total, all green.** 17 composition unit tests plus 3 Bloc rows; the widget
+budget stayed at the three required ones (`test-quality` rule 8).
+
+| Group | Rows |
+|---|---|
+| `composeListItems` | the **complete** set of invite positions on a 200-coin list is `[5, 10, 20, 40, 80, 160]` · rows 15/25/30/35/45/100/120 are coins, so a `+5` progression fails · every coin survives in order · the whole composed shape of a 12-coin list spelled out · 4 coins → no invite · 5 coins → exactly one, on row 5 · empty → nothing · search results produce identical positions · a 7-result page still gets row 5 · the input list is not mutated |
+| `splitTopCoins` | first three lifted, seven left · no top coin also in the list · ranks 1–3 / 4–10 in order · exactly three → empty list · fewer than three → shorter section · empty page · input untouched |
+| `CoinListBloc` | page 1 emits `topCoins` 3 + `coins` 7 and the two together are the page · page 2 appends whole, leaving the section at three and the list starting at rank 4 · search results are never split · the section is hidden by a search and restored by a clear |
+
+Mutation-checked rather than assumed: replacing `*= 2` with `+= 5` fails 4 rows, and moving the
+insertion test off by one (`items.length` instead of `items.length + 1`) fails 5.
+
+**Existing rows updated, not deleted.** Ten Bloc rows asserted the pre-split browse shape
+(`coins: pageOne`); they now assert `topCoins: 3 / coins: 7`, which is the behaviour D1 always
+specified and slice 3 pre-wired for. Nothing was weakened — the first-page row gained an
+assertion that the section and the list together are exactly the ten coins the API returned.
+
+**Device pass (iPhone 17 simulator, live API).** Rows were **counted**, not eyeballed.
+
+- Top-3 = BTC, ETH, USDT; the main list starts at **BNB, rank 4**, and none of the three appears
+  in it. Requests went out at offsets 0, 10, 20, 30, 40 — one each, so the split does not cost a
+  refetch (`docs/screenshots/06-top-three-section.png`).
+- Invite counted at rows **5** (SOL→invite→TRX), **10** (USDS→invite→LEO), **20**
+  (USD1→invite→USDE) and **40** — the row above the fourth invite was **PAXG**, and the API
+  confirms PAXG is rank 39, which is coin 36 of the main list: 36 coins + 3 earlier invites = row
+  39, so the invite is row 40 (`docs/screenshots/07-invite-row.png`).
+- Searching `bit`: the Top-3 section **disappears**, and the invite lands on rows 5 and 10 of the
+  results (`docs/screenshots/07-invite-in-search.png`). Clearing restores the section and the
+  ranking with **zero** requests — slice 5's snapshot restore still holds.
+- Share sheet: proven exactly, not by impression. The sheet's *Copy* was tapped and the clipboard
+  pasted back into the search field, which rendered `https://www.7solutions.co.th/jobs`.
+- Tapping the BTC card issued `GET /v2/coin/Qwsogvtv82FCd` and opened the same detail sheet a row
+  opens.
+- Largest iOS content size (~1.35×) and landscape at 874pt: three cards, no overflow, content
+  still capped at 640 and centred. Zero `RenderFlex` or exception lines in the whole session log.
+
+**Deviations and judgement calls.**
+- **The Top-3 section does not scroll away.** It is a sibling above the `ListView`, as design
+  `07-1.png` shows it — that frame has the list scrolled to rank ~12 with the section still on
+  screen. It costs ~120pt in landscape, where about two and a half rows remain visible; the
+  alternative (a header item inside the list) would have put index arithmetic between the pure
+  function and the renderer, which is the one thing this slice exists to avoid.
+- `IntrinsicHeight` around the cards so a longer price on one card cannot leave its neighbours
+  shorter, and the change pill sits in a `FittedBox` — a third of a phone's width is the one place
+  the pill can genuinely run out of room at 1.3× scale.
+- `CoinRow`'s `_horizontalPadding` and `_gap` became public constants. The invite row lines its
+  icon and title up with the coin rows around it by reading them rather than repeating 16 and 12.
+- **Design details not matched.** The design's invite accent is a more saturated violet (~`#4500AB`
+  for the title, `#8D6DC8` for the subtitle) than the app's `colorScheme.primary` (`#6750A4`); the
+  scheme colour was kept for consistency with every other accent in the app. Only the row's
+  background is taken from the design literally (`#EDE7F6`, `kInviteBackgroundColor`) because no
+  generated token is close enough — `secondaryContainer` is more saturated, `surfaceContainerHighest`
+  greyer. The card background needed no constant at all: the design's `#F7F2FA` **is** this
+  scheme's `surfaceContainerLow`.
+- `inviteSubtitle` was reworded to the design's "Get bonus coins for each friend!" — the ARB
+  placeholder written in slice 1 said something else.
+- `ShareParams.sharePositionOrigin` is anchored to the tapped row. Without it an iPad popover
+  points at the middle of the screen; it is ignored elsewhere.
+- Tablet width itself is still unverified on a real iPad simulator; the 640 cap was exercised in
+  landscape only. Slice 9's full `run-verify-device` pass covers it.
