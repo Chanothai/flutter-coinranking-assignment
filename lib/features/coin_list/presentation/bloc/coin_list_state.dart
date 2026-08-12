@@ -42,6 +42,7 @@ class CoinListState extends Equatable {
     this.coins = const [],
     this.hasReachedEnd = false,
     this.isLoadingMore = false,
+    this.isRefreshing = false,
     this.failure,
     this.nextPageFailure,
   });
@@ -73,6 +74,14 @@ class CoinListState extends Equatable {
   /// A next page is in flight — renders the bottom-of-list loader.
   final bool isLoadingMore;
 
+  /// A pull-to-refresh is in flight (task 4).
+  ///
+  /// Distinct from [CoinListStatus.loading] on purpose: the list stays on
+  /// screen under the `RefreshIndicator`'s own spinner instead of being
+  /// replaced by the full-screen loader. The view also waits for this flag to
+  /// go false before it lets the indicator retract.
+  final bool isRefreshing;
+
   /// Why the first page failed. Only meaningful when [status] is
   /// [CoinListStatus.failure].
   final Failure? failure;
@@ -91,6 +100,7 @@ class CoinListState extends Equatable {
     List<Coin>? coins,
     bool? hasReachedEnd,
     bool? isLoadingMore,
+    bool? isRefreshing,
     Failure? failure,
     bool clearFailure = false,
     Failure? nextPageFailure,
@@ -104,6 +114,7 @@ class CoinListState extends Equatable {
       coins: coins ?? this.coins,
       hasReachedEnd: hasReachedEnd ?? this.hasReachedEnd,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       failure: clearFailure ? null : failure ?? this.failure,
       nextPageFailure: clearNextPageFailure
           ? null
@@ -120,6 +131,7 @@ class CoinListState extends Equatable {
     coins,
     hasReachedEnd,
     isLoadingMore,
+    isRefreshing,
     failure,
     nextPageFailure,
   ];

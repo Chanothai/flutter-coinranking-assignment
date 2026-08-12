@@ -16,7 +16,7 @@ class CoinRow extends StatelessWidget {
 
   final Coin coin;
 
-  /// Opens the detail sheet. Null until slice 4 wires it up.
+  /// Opens the detail sheet (task 2). Null makes the row inert.
   final VoidCallback? onTap;
 
   /// Where the hairline separator starts: past the icon, under the symbol.

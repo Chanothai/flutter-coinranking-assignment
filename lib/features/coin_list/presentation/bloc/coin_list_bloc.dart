@@ -17,6 +17,7 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
     // A refresh or a retry supersedes whatever is in flight.
     on<CoinListStarted>(_onStarted, transformer: restartable());
     on<CoinListRetried>(_onRetried, transformer: restartable());
+    on<CoinListRefreshed>(_onRefreshed, transformer: restartable());
     // Scrolling fires continuously; every event arriving while a page is in
     // flight is dropped, so a page can never be appended twice (gotcha #8).
     on<CoinListNextPageRequested>(
@@ -48,18 +49,44 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
     Emitter<CoinListState> emit,
   ) => _loadFirstPage(emit);
 
+  /// Pull-to-refresh (task 4): reload every coin from the first page.
+  Future<void> _onRefreshed(
+    CoinListRefreshed event,
+    Emitter<CoinListState> emit,
+  ) {
+    // Refresh is a browse-mode gesture (D3): reloading the ranking on top of
+    // search results would silently throw the results away. Slice 5 stops the
+    // gesture being offered at all; the guard lives here too so the rule holds
+    // wherever the event comes from.
+    if (state.mode == CoinListMode.search) return Future<void>.value();
+
+    return _loadFirstPage(emit, isRefresh: true);
+  }
+
   /// Loads page 1 from scratch, replacing whatever the list held.
   ///
-  /// Shared by [CoinListStarted] and [CoinListRetried] because "replay the
-  /// request that failed" is, in browse mode, exactly the first page.
-  Future<void> _loadFirstPage(Emitter<CoinListState> emit) async {
+  /// Shared by [CoinListStarted], [CoinListRetried] and [CoinListRefreshed]
+  /// because "replay the request that failed" and "reload everything" are, in
+  /// browse mode, both exactly the first page. [isRefresh] only changes which
+  /// spinner the user sees: a refresh keeps the current list on screen under
+  /// the `RefreshIndicator`, a start or a retry has nothing to keep.
+  Future<void> _loadFirstPage(
+    Emitter<CoinListState> emit, {
+    bool isRefresh = false,
+  }) async {
     emit(
-      state.copyWith(
-        status: CoinListStatus.loading,
-        isLoadingMore: false,
-        clearFailure: true,
-        clearNextPageFailure: true,
-      ),
+      isRefresh
+          ? state.copyWith(
+              isRefreshing: true,
+              isLoadingMore: false,
+              clearNextPageFailure: true,
+            )
+          : state.copyWith(
+              status: CoinListStatus.loading,
+              isLoadingMore: false,
+              clearFailure: true,
+              clearNextPageFailure: true,
+            ),
     );
 
     try {
@@ -67,15 +94,26 @@ class CoinListBloc extends Bloc<CoinListEvent, CoinListState> {
       emit(
         state.copyWith(
           status: CoinListStatus.success,
+          // Assignment, replaced — never appended: a refresh is a reload of all
+          // coin data, so page 1 is the whole list again.
           coins: page,
           hasReachedEnd: _isLastPage(page),
           isLoadingMore: false,
+          isRefreshing: false,
           clearFailure: true,
           clearNextPageFailure: true,
         ),
       );
     } on Failure catch (failure) {
-      emit(state.copyWith(status: CoinListStatus.failure, failure: failure));
+      // A failed refresh reports like any other failed first page: the error
+      // view with a Try again that replays it (task 3).
+      emit(
+        state.copyWith(
+          status: CoinListStatus.failure,
+          failure: failure,
+          isRefreshing: false,
+        ),
+      );
     }
   }
 

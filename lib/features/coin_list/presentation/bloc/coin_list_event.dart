@@ -17,6 +17,15 @@ final class CoinListStarted extends CoinListEvent {
   const CoinListStarted();
 }
 
+/// The user pulled the list down: reload every coin from page 1 (task 4).
+///
+/// A genuine reload, not an append — the loaded pages are replaced by a fresh
+/// first page. Ignored while the list is in search mode (D3); slice 5 also
+/// stops the gesture from being offered at all.
+final class CoinListRefreshed extends CoinListEvent {
+  const CoinListRefreshed();
+}
+
 /// The list was scrolled near its bottom: load the page after the current one.
 ///
 /// A scroll listener fires this continuously, so the Bloc applies

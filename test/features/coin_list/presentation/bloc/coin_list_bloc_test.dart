@@ -161,6 +161,133 @@ void main() {
       );
     });
 
+    group('pull to refresh', () {
+      /// A refreshed first page carrying different coins, so "replaced" and
+      /// "appended" cannot be confused with each other.
+      final refreshedPage = buildCoins(kCoinPageSize, startRank: 101);
+
+      blocTest<CoinListBloc, CoinListState>(
+        'replaces every loaded coin with a fresh first page instead of '
+        'appending it',
+        setUp: () => stubCoins(refreshedPage),
+        build: buildBloc,
+        // Two pages already loaded: an append would leave 30 coins behind.
+        seed: () => CoinListState(
+          status: CoinListStatus.success,
+          coins: [...pageOne, ...pageTwo],
+        ),
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        expect: () => [
+          CoinListState(
+            status: CoinListStatus.success,
+            coins: [...pageOne, ...pageTwo],
+            isRefreshing: true,
+          ),
+          CoinListState(status: CoinListStatus.success, coins: refreshedPage),
+        ],
+        verify: (bloc) {
+          expect(bloc.state.coins, hasLength(kCoinPageSize));
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'reloads from the start of the ranking, whatever was loaded before',
+        setUp: () => stubCoins(refreshedPage),
+        build: buildBloc,
+        seed: () => CoinListState(
+          status: CoinListStatus.success,
+          coins: [...pageOne, ...pageTwo],
+        ),
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        verify: (_) {
+          verify(() => repository.getCoins(offset: 0)).called(1);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'reopens pagination by clearing the end-of-list flag when a full page '
+        'comes back',
+        setUp: () => stubCoins(refreshedPage),
+        build: buildBloc,
+        // The user had scrolled to the very end before pulling to refresh.
+        seed: () => loadedFirstPage.copyWith(hasReachedEnd: true),
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        verify: (bloc) {
+          expect(bloc.state.hasReachedEnd, isFalse);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'clears a bottom-of-list failure left by a failed next page',
+        setUp: () => stubCoins(refreshedPage),
+        build: buildBloc,
+        seed: () =>
+            loadedFirstPage.copyWith(nextPageFailure: const NetworkFailure()),
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        verify: (bloc) {
+          expect(bloc.state.nextPageFailure, isNull);
+          expect(bloc.state.failure, isNull);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'keeps the list on screen while refreshing instead of showing the '
+        'full-screen loader',
+        setUp: () =>
+            stubCoins(refreshedPage, delay: const Duration(milliseconds: 30)),
+        build: buildBloc,
+        seed: () => loadedFirstPage,
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        wait: const Duration(milliseconds: 10),
+        verify: (bloc) {
+          expect(bloc.state.status, CoinListStatus.success);
+          expect(bloc.state.coins, pageOne);
+          expect(bloc.state.isRefreshing, isTrue);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'reports a failed refresh as the full-screen error and stops '
+        'refreshing',
+        setUp: () => stubFailure(const NetworkFailure()),
+        build: buildBloc,
+        seed: () => loadedFirstPage,
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        expect: () => [
+          loadedFirstPage.copyWith(isRefreshing: true),
+          loadedFirstPage.copyWith(
+            status: CoinListStatus.failure,
+            failure: const NetworkFailure(),
+          ),
+        ],
+        verify: (bloc) {
+          // The indicator must retract even when the reload failed.
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+
+      blocTest<CoinListBloc, CoinListState>(
+        'ignores a refresh while the list is showing search results',
+        // Slice 5 hides the gesture; the Bloc refuses it as well so the
+        // ranking can never overwrite the results (D3).
+        setUp: () => stubCoins(refreshedPage),
+        build: buildBloc,
+        seed: () => loadedFirstPage.copyWith(
+          mode: CoinListMode.search,
+          query: 'bit',
+        ),
+        act: (bloc) => bloc.add(const CoinListRefreshed()),
+        expect: () => <CoinListState>[],
+        verify: (_) => verifyNever(
+          () => repository.getCoins(
+            offset: any(named: 'offset'),
+            limit: any(named: 'limit'),
+          ),
+        ),
+      );
+    });
+
     group('next page', () {
       blocTest<CoinListBloc, CoinListState>(
         'appends the next page under the coins already loaded, in order',

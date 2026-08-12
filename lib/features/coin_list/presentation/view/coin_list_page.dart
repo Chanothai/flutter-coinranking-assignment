@@ -5,6 +5,7 @@ import 'package:mobile_assignment/core/utils/failure_message.dart';
 import 'package:mobile_assignment/core/widgets/error_retry_view.dart';
 import 'package:mobile_assignment/core/widgets/loading_indicator.dart';
 import 'package:mobile_assignment/core/widgets/max_content_width.dart';
+import 'package:mobile_assignment/features/coin_detail/presentation/view/coin_detail_sheet.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/bloc/coin_list_bloc.dart';
 import 'package:mobile_assignment/features/coin_list/presentation/widgets/coin_row.dart';
 import 'package:mobile_assignment/l10n/app_localizations.dart';
@@ -121,6 +122,24 @@ class _CoinListViewState extends State<_CoinListView> {
   void _requestNextPage() =>
       context.read<CoinListBloc>().add(const CoinListNextPageRequested());
 
+  /// Pull-to-refresh (task 4).
+  ///
+  /// The returned future is what keeps the indicator spinning, so it completes
+  /// when the Bloc says the reload is over — not when the event was posted,
+  /// which would retract the spinner before the data arrived.
+  Future<void> _onRefresh() async {
+    // Search disables the gesture (D3); returning immediately means the
+    // indicator cannot spin forever waiting for a state the Bloc will not emit.
+    if (widget.state.mode == CoinListMode.search) return;
+
+    final bloc = context.read<CoinListBloc>()..add(const CoinListRefreshed());
+    await bloc.stream
+        .firstWhere((state) => !state.isRefreshing)
+        // The page was disposed mid-refresh and the Bloc closed: nothing left
+        // to wait for, and nothing to report.
+        .onError<StateError>((_, _) => bloc.state);
+  }
+
   @override
   Widget build(BuildContext context) {
     final coins = widget.state.coins;
@@ -129,21 +148,33 @@ class _CoinListViewState extends State<_CoinListView> {
     // rows have been measured.
     WidgetsBinding.instance.addPostFrameCallback((_) => _fillViewport());
 
-    return ListView.separated(
-      controller: _controller,
-      // One extra slot for the trailer: the bottom loader, a next-page error,
-      // or nothing. Kept out of the item list so slice 6's invite positions
-      // cannot be shifted by a spinner.
-      itemCount: coins.length + 1,
-      separatorBuilder: (context, index) => const Divider(
-        height: 1,
-        thickness: 1,
-        indent: CoinRow.dividerIndent,
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: ListView.separated(
+        controller: _controller,
+        // Without it a list shorter than the viewport cannot be dragged, so it
+        // could never be refreshed either.
+        physics: const AlwaysScrollableScrollPhysics(),
+        // One extra slot for the trailer: the bottom loader, a next-page error,
+        // or nothing. Kept out of the item list so slice 6's invite positions
+        // cannot be shifted by a spinner.
+        itemCount: coins.length + 1,
+        separatorBuilder: (context, index) => const Divider(
+          height: 1,
+          thickness: 1,
+          indent: CoinRow.dividerIndent,
+        ),
+        itemBuilder: (context, index) {
+          if (index == coins.length) return _Trailer(state: widget.state);
+
+          final coin = coins[index];
+          return CoinRow(
+            coin: coin,
+            // Task 2: any row opens the detail sheet (D8).
+            onTap: () => showCoinDetailSheet(context: context, uuid: coin.uuid),
+          );
+        },
       ),
-      itemBuilder: (context, index) {
-        if (index == coins.length) return _Trailer(state: widget.state);
-        return CoinRow(coin: coins[index]);
-      },
     );
   }
 }
