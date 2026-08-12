@@ -1,0 +1,58 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "Coinranking",
+  "@appTitle": {
+    "description": "Application title shown in the task switcher and the coin list app bar."
+  },
+
+  "coinListTitle": "Coins",
+  "@coinListTitle": {
+    "description": "Header of the main screen listing the top cryptocurrencies."
+  },
+
+  "placeholderMessage": "Coin list coming next",
+  "@placeholderMessage": {
+    "description": "Temporary body text on the scaffold before the coin list feature lands (slice 3)."
+  },
+
+  "errorGenericTitle": "Something went wrong",
+  "@errorGenericTitle": {
+    "description": "Title of the full-screen error state shown when a request fails."
+  },
+
+  "errorRateLimited": "Too many requests. Please wait a moment and try again.",
+  "@errorRateLimited": {
+    "description": "Error message shown when the Coinranking API answers with HTTP 429 (rate limit)."
+  },
+
+  "retry": "Try again",
+  "@retry": {
+    "description": "Label of the button that re-runs the request that failed."
+  },
+
+  "emptySearchResults": "No coins found",
+  "@emptySearchResults": {
+    "description": "Empty state shown when a search query matches no coin."
+  },
+
+  "noDescription": "No description",
+  "@noDescription": {
+    "description": "Fallback text on the coin detail sheet when the coin has no description."
+  },
+
+  "readMore": "Read more",
+  "@readMore": {
+    "description": "Link on the coin detail sheet that opens the coin's website in a browser."
+  },
+
+  "inviteTitle": "Invite Friends",
+  "@inviteTitle": {
+    "description": "Title of the invite row injected into the coin list."
+  },
+
+  "inviteSubtitle": "Invite your friends and get rewarded",
+  "@inviteSubtitle": {
+    "description": "Subtitle of the invite row explaining the incentive to share the app."
+  }
+}
