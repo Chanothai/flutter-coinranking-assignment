@@ -57,7 +57,7 @@ lib/l10n/app_localizations.dart
 lib/l10n/app_localizations_*.dart
 
 # Local development tooling — not part of the deliverable.
-# Engineering standards that DO belong to the project live in CLAUDE.md and docs/.
+# Engineering standards that DO belong to the project live in docs/ENGINEERING.md.
 .claude/
 KICKOFF_PROMPT.md
 
