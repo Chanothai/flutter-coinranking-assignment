@@ -26,6 +26,26 @@
     "description": "Error message shown when the Coinranking API answers with HTTP 429 (rate limit)."
   },
 
+  "errorNoConnection": "No internet connection. Check your network and try again.",
+  "@errorNoConnection": {
+    "description": "Error message shown when the request timed out or the device could not reach the API."
+  },
+
+  "errorServer": "Coinranking is not responding right now. Please try again.",
+  "@errorServer": {
+    "description": "Error message shown when the API returns a 5xx status or an unsuccessful envelope."
+  },
+
+  "errorApiKey": "API key missing or invalid. Run the app with --dart-define=COINRANKING_API_KEY=your_key.",
+  "@errorApiKey": {
+    "description": "Error message shown when the Coinranking key is absent or rejected (HTTP 401/403), telling a reviewer exactly how to supply their own key."
+  },
+
+  "errorUnexpectedResponse": "Received an unexpected response from Coinranking.",
+  "@errorUnexpectedResponse": {
+    "description": "Error message shown when the API payload cannot be parsed into coins."
+  },
+
   "retry": "Try again",
   "@retry": {
     "description": "Label of the button that re-runs the request that failed."

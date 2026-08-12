@@ -178,3 +178,75 @@ Not built, deliberately: golden tests (1-day mode forbids them), widget tests be
 required three (budget spent on unit and Bloc tests instead — see `test-quality`), web and
 desktop targets, offline caching, and any use of the `/history` endpoint (a fixture exists,
 but no task requires a chart).
+
+---
+
+## D12 — A missing API key fails fast as `ClientFailure` (slice 2, pending human confirmation)
+
+**Reality check.** D4 assumed a key-less request would come back as 401/403. Measured against
+the live API during slice 2, it does not:
+
+| Request | Result |
+|---|---|
+| no `x-access-token` header at all | HTTP **200** with real data — until the anonymous quota trips, then HTTP **429** |
+| `x-access-token:` (empty value) | HTTP **429** `RATE_LIMIT_EXCEEDED` |
+| `x-access-token: <invalid>` | HTTP **401** `UNAUTHORIZED` |
+
+So a reviewer who forgets `--dart-define` would get a *sometimes-working* app that randomly
+shows "Too many requests" — the worst possible diagnostic.
+
+**Decision.** `AuthInterceptor` checks `String.fromEnvironment('COINRANKING_API_KEY')` and, when
+it is empty, rejects the request locally with `ClientFailure` before any network call. D4's
+taxonomy is unchanged: `ClientFailure` already covers "401/403 = missing or invalid key", and
+its localized message (`errorApiKey`) names the exact `--dart-define` flag to add. An invalid
+key produces the same failure by the 401 route, so both cases read identically to the user.
+
+**Why.** Deterministic, offline-testable, and it removes a class of confusing bug reports. The
+cost is one extra branch in the interceptor, unit-tested.
+
+---
+
+## D13 — State management: Bloc (not Cubit, not Riverpod/Provider/setState)
+
+The assignment states: *"Preferred: state management with Bloc/Cubit (other approaches
+acceptable with justification)."* We took the preferred option, so this entry justifies the
+choice **within** that family — specifically why full Bloc rather than the lighter Cubit.
+
+**Decision.** `flutter_bloc` with event-driven `Bloc`s (`CoinListBloc`, `CoinDetailBloc`), plus
+`bloc_concurrency` and `stream_transform` for per-event concurrency.
+
+**Why Bloc over Cubit — the deciding factor is task 5.** The assignment requires a 1-second
+debounce before the search request fires, pagination *inside* search results, and a guarantee
+that a stale in-flight request cannot corrupt fresher results. Bloc expresses all three
+declaratively as `EventTransformer`s attached to individual event handlers:
+
+| Event | Transformer | Requirement it satisfies |
+|---|---|---|
+| `CoinListSearchQueryChanged` | `debounce(1s)` → `restartable()` | Task 5's debounce; cancels the superseded request |
+| `CoinListNextPageRequested` | `droppable()` | Infinite scroll fires continuously; duplicate pages must not append (gotcha #8) |
+| `CoinListStarted` / `Refreshed` / `Retried` / `SearchCleared` | `restartable()` | A refresh or retry supersedes whatever is in flight |
+
+A Cubit has no event pipeline, so each of those would become hand-rolled state in the class — a
+`Timer?` field for the debounce, a `bool isFetching` for the drop, a sequence token for the
+restart. `CLAUDE.md` forbids a widget-level `Timer` outright, and hand-rolled equivalents are
+exactly the code that silently breaks under a race. Bloc turns three subtle concurrency bugs
+into three declarations, each independently testable.
+
+**Why Bloc over Riverpod / Provider / `setState`.** Beyond `CLAUDE.md` mandating it: `bloc_test`
+lets us assert **full state sequences** (`[loading, success(7 coins), loadingMore, success(17)]`)
+rather than just final values, which is how the pagination, refresh-resets-to-page-1, and
+error→retry behaviours are pinned down. The event vocabulary also maps one-to-one onto the
+assignment's user actions (`Started`, `Refreshed`, `NextPageRequested`, `Retried`,
+`SearchQueryChanged`, `SearchCleared`), so the spec is legible in the Bloc's API. `setState`
+would put networking and pagination math in widgets, violating the layer rules and making the
+logic untestable without pumping frames.
+
+**Cost, stated honestly.** Bloc is more boilerplate than Cubit: an event class per user action
+plus a transformer wiring. For the detail sheet — one fetch, no concurrency — a Cubit would
+genuinely have been lighter. We kept `CoinDetailBloc` as a Bloc anyway for consistency (one
+mental model, one test style across the app), and the retry event turned out to earn its keep.
+
+**Consequence.** State classes are `Equatable` so rebuilds are driven by value equality; a
+`BlocObserver` logs transitions in debug builds only. See
+[ARCHITECTURE.md §3](ARCHITECTURE.md#3-bloc-boundaries-and-concurrency) for the event/transformer
+diagram and the browse↔search state machine.
