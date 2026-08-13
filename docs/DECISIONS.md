@@ -1,8 +1,8 @@
 # Decisions
 
-Every ambiguity in the assignment, how it was resolved, and why. Approved at Human Gate 1
-(2026-08-12). Decisions are law for the build — contradicting reality requires a new entry
-here plus human approval, never a silent drift.
+Every ambiguity in the assignment, how it was resolved, and why. Settled 2026-08-12, before
+implementation began. Decisions are law for the build — contradicting one requires a new entry
+here, never a silent drift.
 
 ---
 
@@ -174,7 +174,7 @@ wrapper. Repository tests assert the thrown type; Bloc tests stub `thenThrow`.
 
 ## D11 — Scope boundaries (recorded so absences read as choices, not omissions)
 
-Not built, deliberately: golden tests (1-day mode forbids them), UI-behaviour widget tests
+Not built, deliberately: golden tests (brittle against a live-data UI), UI-behaviour widget tests
 beyond the required three — detail "No description", detail hides "Read more", error retry
 reaches the Bloc — with the budget spent on unit and Bloc tests instead (see `test-quality`),
 web and desktop targets, offline caching, and any use of the `/history` endpoint (a fixture

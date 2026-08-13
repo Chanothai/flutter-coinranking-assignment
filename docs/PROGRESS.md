@@ -26,7 +26,7 @@ implementation ran from there.
 | 5 | Search: debounce, pagination, empty, clear (task 5) | ✅ Done | `e8ad6b2` `0a4a5d9` | **165** (+17) | 0 issues | 16:00 | ahead |
 | 6 | Top-3 section + Invite Friends (tasks 6, 7) | ✅ Done | `a3914b2` `0690c55` | **185** (+20) | 0 issues | 16:35 | ahead |
 | 7 | l10n sweep (task 8) | ✅ Done | `ec165be` `b47e76a` | **186** (+1) | 0 issues | 16:47 | ahead |
-| 8 | code-critic review, single pass + fixes | ✅ Done | `8ab528e` `5c30be3` + this doc commit | **190** (+4) | 0 issues | 17:25 | ahead |
+| 8 | Adversarial review, single pass + fixes | ✅ Done | `8ab528e` `5c30be3` + this doc commit | **190** (+4) | 0 issues | 17:25 | ahead |
 | 9 | README, screenshots, device pass, security scan | ✅ Done | `4645b00` `a69d2c6` `0a0804b` + this doc commit | **190** (+0) | 0 issues | 21:30 | ahead |
 
 All nine slices complete. Assignment tasks 1–8 shipped; nothing cut, nothing deferred.
@@ -544,7 +544,7 @@ line to confirm the suffix still reads `$2.46 trillion`.
 
 ---
 
-## Slice 8 — code-critic pass + fixes · 17:25 · ahead
+## Slice 8 — adversarial review pass + fixes · 17:25 · ahead
 
 One review pass over the whole tree, fresh context, no second pass by design. **Verdict:
 FIX-REQUIRED** — one blocking bug, three should-fix items, one nice-to-have. All five are

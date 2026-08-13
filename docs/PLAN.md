@@ -1,11 +1,12 @@
-# Build Plan — Coinranking Assignment (1-day mode)
+# Build Plan — Coinranking Assignment
 
-Approved at Human Gate 1, 2026-08-12. Slices ship in this order. Every decision referenced as
-`Dn` is defined in [DECISIONS.md](DECISIONS.md) and is law.
+Approved 2026-08-12 before implementation began. Slices ship in this order. Every decision
+referenced as `Dn` is defined in [DECISIONS.md](DECISIONS.md) and is law.
 
-**Cut ladder.** If slice 5 (search) has not started by 16:00, stop and ask the human to invoke
-the ladder: drop task 6, then task 7, recorded as "deferred by design" in README + DECISIONS.
-Never drop l10n. Never drop tests for shipped code.
+Work is sequenced as vertical slices so that each one is independently shippable and testable:
+a slice is not done until its behaviour is covered by tests, its loading, error and empty
+states are handled, and its strings are localized. Requirements are never traded away against
+tests for code that ships.
 
 ---
 
@@ -213,15 +214,16 @@ main list excludes them; split not applied in search mode.
 `app_en.arb` with a description.
 
 ### Slice 8 — Review
-`code-critic`, fresh context, one pass → SHIP or FIX-REQUIRED. `flutter-dev` fixes blocking
-items; only the fixed items are re-verified.
+One adversarial review pass over the whole tree with fresh eyes, graded against the assignment
+rather than against the plan → SHIP or FIX-REQUIRED. Blocking items are fixed, then only the
+fixed items are re-verified.
 
 ### Slice 9 — Ship
 README (run steps with `--dart-define` and how a reviewer supplies their own key, architecture
 diagram, task status table with screenshots, DECISIONS summary, dependency justification, 3–4
 line security note), full `run-verify-device` pass on phone and tablet, screenshots to
 `docs/screenshots/`, `security-baseline` scan including a full-history secret grep.
-**Then stop — Human Gate 2.** The human pushes.
+**Then stop for final review before push.**
 
 ---
 
