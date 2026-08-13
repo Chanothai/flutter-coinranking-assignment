@@ -6,7 +6,8 @@ a Top-3 section and an "Invite Friends" row — English-localized, responsive fr
 tablet. All eight assignment tasks are implemented. State is `flutter_bloc` with
 `bloc_concurrency` event transformers; the code is feature-first with strict `presentation →
 domain ← data` layering; **190 tests** cover every piece of business logic, and everything
-UI-visual was verified by hand on an iPhone and an iPad simulator against the live API.
+UI-visual was verified by hand on iPhone and iPad simulators and an Android release build
+(API 31) against the live API.
 
 <p>
   <img src="docs/screenshots/01-coin-list.png"      width="180" alt="Coin list with Top-3 section and invite row">

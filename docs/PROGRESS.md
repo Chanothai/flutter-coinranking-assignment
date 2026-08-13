@@ -9,9 +9,8 @@ the slice's tests green · loading / error / empty states handled · every user-
 `lib/l10n/app_en.arb` · DECISIONS.md updated if an ambiguity was resolved · 1–3 conventional
 commits with tests alongside their code.
 
-Day started ~12:40 (planning), Human Gate 1 cleared 13:00. **Cut-ladder trigger: if slice 5
-(search) has not started by 16:00**, the human is asked to invoke it — drop task 6, then task 7.
-Never l10n, never tests for shipped code.
+Day started ~12:40 with planning; the plan and decisions were approved at 13:00, and
+implementation ran from there.
 
 ---
 
@@ -30,8 +29,7 @@ Never l10n, never tests for shipped code.
 | 8 | code-critic review, single pass + fixes | ✅ Done | `8ab528e` `5c30be3` + this doc commit | **190** (+4) | 0 issues | 17:25 | ahead |
 | 9 | README, screenshots, device pass, security scan | ✅ Done | `4645b00` `a69d2c6` `0a0804b` + this doc commit | **190** (+0) | 0 issues | 21:30 | ahead |
 
-All nine slices complete. Assignment tasks 1–8 shipped; nothing cut, nothing deferred by the
-cut ladder.
+All nine slices complete. Assignment tasks 1–8 shipped; nothing cut, nothing deferred.
 
 Out-of-band (not slices): `d64f6a2` architecture diagrams + Bloc justification (D13),
 `4464913` untracked `.claude/` and `KICKOFF_PROMPT.md` from the deliverable.
@@ -42,7 +40,7 @@ Out-of-band (not slices): `d64f6a2` architecture diagrams + Bloc justification (
 
 `docs/PLAN.md` (requirement checklist explicit + implicit, slice order, per-slice definition of
 done, Dart contracts) and `docs/DECISIONS.md` (D1–D11) written in plan mode; the four required
-ambiguities settled with the human at Human Gate 1: top-3 vs pagination (D1), invite position
+ambiguities settled with the project owner before implementation began: top-3 vs pagination (D1), invite position
 semantics (D2), search state machine (D3), error taxonomy incl. 429 (D4).
 
 Six further decisions surfaced from reading the real fixtures rather than the spec — the load-
@@ -794,4 +792,4 @@ Screenshots: `docs/screenshots/09-android-release-list.png`, `09-android-release
 The APK is debug-signed (`signingConfig = signingConfigs.getByName("debug")`, unchanged from
 the template). A real release needs a keystore, which deliberately does not exist in this repo.
 
-**Stop here — Human Gate 2.** Nothing is pushed.
+**Stop here — final review before push.** Nothing is pushed.
